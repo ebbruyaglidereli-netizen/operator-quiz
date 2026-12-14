@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz — Sunucu Ekranı</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .screen { flex: 1; display: flex; flex-direction: column; padding: 24px 32px 96px; gap: 20px; }
+  .center { align-items: center; justify-content: center; text-align: center; }
+  h1 { margin: 0; font-size: clamp(32px, 4vw, 56px); font-weight: 900; }
+  .controls { position: fixed; right: 24px; bottom: 20px; display: flex; gap: 10px; z-index: 10; }
+  .controls .btn { font-size: 20px; padding: 14px 28px; }
+  .status { position: fixed; left: 24px; bottom: 26px; font-weight: 700; opacity: .8; }
+
+  /* lobi */
+  .join-bar { display: flex; gap: 20px; align-items: stretch; justify-content: center; flex-wrap: wrap; }
+  .join-box { background: #fff; color: #222; border-radius: 12px; padding: 16px 28px; display: flex; flex-direction: column; justify-content: center; }
+  .join-box small { font-weight: 700; font-size: 18px; color: #555; }
+  .join-box .url { font-size: 26px; font-weight: 900; }
+  .join-box .pinv { font-size: 84px; font-weight: 900; letter-spacing: 4px; line-height: 1; }
+  .join-box img { width: 190px; height: 190px; display: block; }
+  .lobby-head { display: flex; justify-content: space-between; align-items: center; }
+  .count-chip { background: rgba(0,0,0,.35); border-radius: 10px; padding: 10px 18px; font-size: 24px; font-weight: 800; }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-content: flex-start; }
+  .chip { background: rgba(255,255,255,.14); border-radius: 10px; padding: 8px 16px 8px 8px; font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; cursor: pointer; animation: pop .4s both; }
+  .chip:hover { background: rgba(224,65,79,.6); text-decoration: line-through; }
+  .chip.off { opacity: .45; }
+  .chip .e { font-size: 32px; }
+
+  /* soru */
+  .qcard { background: #fff; color: #222; border-radius: 12px; padding: 22px 30px; font-size: clamp(26px, 3vw, 44px); font-weight: 800; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .qmid { flex: 1; display: grid; grid-template-columns: 160px 1fr 160px; align-items: center; gap: 20px; }
+  .timer { width: 140px; height: 140px; border-radius: 50%; display: grid; place-items: center; font-size: 60px; font-weight: 900; background: #5b3fd1; box-shadow: 0 0 0 8px rgba(255,255,255,.15); }
+  .answered { text-align: center; font-size: 22px; font-weight: 700; } .answered b { display: block; font-size: 64px; font-weight: 900; }
+  .qimg { max-height: 34vh; max-width: 100%; border-radius: 10px; justify-self: center; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ans { display: flex; align-items: center; gap: 18px; border-radius: 10px; padding: 18px 22px; font-size: clamp(20px, 2.2vw, 32px); font-weight: 800; min-height: 96px; transition: opacity .3s; }
+  .ans .shape { width: 50px; height: 50px; flex: none; }
+  .ans .tick { margin-left: auto; font-size: 40px; }
+  .a0 { background: var(--c0); } .a1 { background: var(--c1); } .a2 { background: var(--c2); } .a3 { background: var(--c3); }
+  .answers.reveal .ans:not(.right) { opacity: .3; }
+
+  /* dağılım */
+  .bars { display: flex; justify-content: center; align-items: flex-end; gap: 28px; height: 100%; min-height: 200px; }
+  .bar { width: 110px; display: flex; flex-direction: column; align-items: center; gap: 0; height: 100%; }
+  .bar .wrap { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+  .bar .col { width: 100%; border-radius: 8px 8px 0 0; transition: height .8s cubic-bezier(.2,.8,.2,1); min-height: 8px; }
+  .bar .lbl { width: 100%; border-radius: 0 0 8px 8px; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 28px; font-weight: 900; }
+  .bar .lbl .shape { width: 28px; height: 28px; }
+
+  /* getready */
+  .gr-bar { width: min(70vw, 900px); height: 16px; background: rgba(255,255,255,.2); border-radius: 99px; overflow: hidden; }
+  .gr-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; }
+
+  /* skor tablosu */
+  .board { width: min(90vw, 900px); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 16px; background: #fff; color: #222; border-radius: 10px; padding: 12px 20px; font-size: 28px; font-weight: 800; animation: rise .5s both; }
+  .row .rk { width: 40px; color: #5b3fd1; } .row .e { font-size: 36px; } .row .sc { margin-left: auto; }
+  .row:first-child { background: #ffd65a; }
+
+  /* podyum */
+  .podium { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 18px; }
+  .pod { width: 230px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .pod .e { font-size: 80px; } .pod .n { font-size: 28px; font-weight: 900; text-align: center; } .pod .s { font-size: 20px; font-weight: 700; opacity: .9; }
+  .pod .block { width: 100%; border-radius: 10px 10px 0 0; display: grid; place-items: start center; padding-top: 14px; font-size: 64px; font-weight: 900; animation: rise .8s both; }
+  .p1 .block { height: 300px; background: linear-gradient(#ffd65a, #f2a516); }
+  .p2 .block { height: 220px; background: linear-gradient(#e9edf2, #9aa6b2); color: #333; }
+  .p3 .block { height: 160px; background: linear-gradient(#f0b27a, #b0682a); }
+  .p1 { order: 2; } .p2 { order: 1; animation-delay: .3s; } .p3 { order: 3; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 20; }
+</style>
+</head>
+<body>
+
+<div class="modal hidden" id="auth">
+  <form class="card" id="auth-form"><label>Sunucu şifresi</label><input id="auth-key" type="password"><button class="btn primary">Giriş</button><div class="error" id="auth-err"></div></form>
+</div>
+
+<!-- LOBİ -->
+<section id="h-lobby" class="screen hidden">
+  <div class="join-bar">
+    <div class="join-box"><small>Telefonundan şu adrese gir:</small><div class="url" id="join-url">…</div><small style="margin-top:10px">Oyun PIN'i:</small><div class="pinv" id="pin">——</div></div>
+    <div class="join-box" style="padding:12px"><img id="qr" alt="QR kod"></div>
+  </div>
+  <div class="lobby-head"><div class="logo shadow-text"><span class="mark"><i></i><i></i><i></i><i></i></span><span id="lobby-title">Quiz</span></div><div class="count-chip">👥 <span id="pcount">0</span> katılımcı</div></div>
+  <div class="chips" id="chips"></div>
+  <div id="lobby-empty" class="center" style="display:flex;opacity:.7;font-size:24px;font-weight:700">Katılımcılar bekleniyor…</div>
+</section>
+
+<!-- HAZIR OL -->
+<section id="h-getready" class="screen center hidden">
+  <div class="count-chip" id="gr-num">Soru 1 / 10</div>
+  <h1 class="shadow-text pop" id="gr-text" style="max-width:1100px"></h1>
+  <div class="gr-bar"><i id="gr-fill"></i></div>
+</section>
+
+<!-- SORU / CEVAP -->
+<section id="h-question" class="screen hidden">
+  <div class="qcard" id="q-text"></div>
+  <div class="qmid">
+    <div class="timer" id="q-timer">20</div>
+    <div id="q-middle" style="height:100%;display:grid;place-items:center"></div>
+    <div class="answered"><b id="q-answered">0</b>cevap</div>
+  </div>
+  <div class="answers" id="answers"></div>
+</section>
+
+<!-- SKOR TABLOSU -->
+<section id="h-scoreboard" class="screen hidden">
+  <h1 class="shadow-text" style="text-align:center">Sıralama</h1>
+  <div class="board" id="board"></div>
+</section>
+
+<!-- SON -->
+<section id="h-end" class="screen hidden">
+  <h1 class="shadow-text" style="text-align:center" id="end-title">Kazananlar</h1>
+  <div class="podium" id="podium"></div>
+</section>
+
+<div class="status" id="status"></div>
+<div class="controls">
+  <button class="btn light hidden" id="btn-csv">⬇ Sonuçları indir (Excel)</button>
+  <button class="btn light hidden" id="btn-reset">↺ Yeni oyun</button>
+  <button class="btn primary" id="btn-next">Başlat ▶</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/shapes.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const socket = io();
+let key = sessionStorage.getItem('host-key') || '';
+let S = null, lastKey = '', timers = [];
+
+function auth() {
+  socket.emit('host:auth', key, r => {
+    if (!r.ok) { $('auth').classList.remove('hidden'); if (key) $('auth-err').textContent = 'Şifre hatalı'; return; }
+    $('auth').classList.add('hidden'); sessionStorage.setItem('host-key', key);
+  });
+}
+$('auth-form').onsubmit = e => { e.preventDefault(); key = $('auth-key').value; auth(); };
+socket.on('connect', auth);
+socket.on('host:error', m => alert('Sorular yüklenemedi: ' + m));
+
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
+function clearTimers() { timers.forEach(clearInterval); timers = []; }
+
+async function loadInfo() {
+  const r = await (await fetch('/api/info')).json();
+  $('join-url').textContent = r.base.replace(/^https?:\/\//, '');
+  $('qr').src = r.qr;
+}
+
+const NEXT_LABEL = { lobby: 'Başlat ▶', getready: '…', question: 'Süreyi bitir ⏭', reveal: 'Sıralama ▶', scoreboard: 'Sonraki soru ▶', end: '' };
+
+socket.on('state', s => {
+  const prevPin = S?.pin; S = s;
+  const btn = $('btn-next');
+  btn.textContent = s.phase === 'reveal' && s.qIndex === s.total - 1 ? 'Kazananlar 🏆' : NEXT_LABEL[s.phase];
+  btn.classList.toggle('hidden', !NEXT_LABEL[s.phase]);
+  btn.disabled = s.phase === 'getready' || (s.phase === 'lobby' && !s.players.length);
+  btn.style.opacity = btn.disabled ? .5 : 1;
+  $('btn-reset').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase) || (s.phase === 'lobby' && !s.players.length));
+  $('btn-csv').classList.toggle('hidden', s.phase !== 'end');
+  const online = s.players.filter(p => p.online).length;
+  $('status').textContent = s.phase === 'lobby' ? '' : `PIN ${s.pin} · ${online}/${s.players.length} çevrimiçi`;
+
+  if (s.phase === 'lobby') {
+    if (s.pin !== prevPin) loadInfo();
+    $('lobby-title').textContent = s.title;
+    $('pin').textContent = s.pin.replace(/(\d{3})(\d{3})/, '$1 $2');
+    $('pcount').textContent = s.players.length;
+    $('lobby-empty').style.display = s.players.length ? 'none' : 'flex';
+    const have = new Set([...$('chips').children].map(c => c.dataset.id));
+    const now = new Set(s.players.map(p => p.id));
+    [...$('chips').children].forEach(c => { if (!now.has(c.dataset.id)) c.remove(); });
+    s.players.forEach(p => {
+      let c = [...$('chips').children].find(x => x.dataset.id === p.id);
+      if (!c) { c = document.createElement('div'); c.className = 'chip'; c.dataset.id = p.id; c.title = 'Çıkarmak için tıkla'; $('chips').appendChild(c); }
+      c.innerHTML = `<span class="e">${p.avatar}</span>${esc(p.name)}`;
+      c.classList.toggle('off', !p.online);
+    });
+    lastKey = 'lobby'; return show('h-lobby');
+  }
+
+  const k = s.phase + ':' + s.qIndex;
+  if (k === lastKey) { // aynı ekran: sadece sayaçları güncelle
+    if (s.phase === 'question') $('q-answered').textContent = s.answeredCount;
+    return;
+  }
+  lastKey = k; clearTimers();
+
+  if (s.phase === 'getready') {
+    $('gr-num').textContent = `Soru ${s.qIndex + 1} / ${s.total}`;
+    $('gr-text').textContent = s.question.text;
+    const f = $('gr-fill'); f.style.transition = 'none'; f.style.transform = 'scaleX(1)';
+    requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'transform 4s linear'; f.style.transform = 'scaleX(0)'; }));
+    return show('h-getready');
+  }
+  if (s.phase === 'question' || s.phase === 'reveal') {
+    const q = s.question;
+    $('q-text').textContent = q.text;
+    $('q-answered').textContent = s.answeredCount;
+    $('answers').className = 'answers' + (s.phase === 'reveal' ? ' reveal' : '');
+    $('answers').innerHTML = q.answers.map((a, i) => {
+      const right = s.phase === 'reveal' && s.correct.includes(i);
+      return `<div class="ans a${i} ${right ? 'right' : ''}"><span class="shape">${SHAPES[i]}</span><span>${esc(a)}</span>${s.phase === 'reveal' ? `<span class="tick">${right ? '✔' : '✖'}</span>` : ''}</div>`;
+    }).join('');
+    if (s.phase === 'question') {
+      $('q-timer').style.visibility = 'visible';
+      $('q-middle').innerHTML = q.image ? `<img class="qimg" src="${esc(q.image)}">` : '';
+      const end = Date.now() + s.remaining;
+      const tick = () => $('q-timer').textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      tick(); timers.push(setInterval(tick, 250));
+    } else {
+      $('q-timer').style.visibility = 'hidden';
+      const max = Math.max(1, ...s.distribution);
+      $('q-middle').innerHTML = `<div class="bars">${s.distribution.map((d, i) => `
+        <div class="bar" style="${s.correct.includes(i) ? '' : 'opacity:.45'}">
+          <div class="wrap"><div class="col a${i}" style="height:0%" data-h="${(d / max) * 100}"></div></div>
+          <div class="lbl a${i}"><span class="shape">${SHAPES[i]}</span>${d}${s.correct.includes(i) ? ' ✔' : ''}</div>
+        </div>`).join('')}</div>`;
+      requestAnimationFrame(() => requestAnimationFrame(() =>
+        document.querySelectorAll('.bar .col').forEach(c => c.style.height = c.dataset.h + '%')));
+    }
+    return show('h-question');
+  }
+  if (s.phase === 'scoreboard') {
+    $('board').innerHTML = s.ranking.slice(0, 5).map((p, i) =>
+      `<div class="row" style="animation-delay:${i * .08}s"><span class="rk">${p.rank}</span><span class="e">${p.avatar}</span>${esc(p.name)}<span class="sc">${p.score.toLocaleString('tr-TR')}</span></div>`).join('');
+    return show('h-scoreboard');
+  }
+  if (s.phase === 'end') {
+    $('end-title').textContent = s.title + ' — Kazananlar';
+    $('podium').innerHTML = s.ranking.slice(0, 3).map(p => `
+      <div class="pod p${p.rank}"><span class="e">${p.avatar}</span><span class="n">${esc(p.name)}</span>
+      <span class="s">${p.score.toLocaleString('tr-TR')} puan · ${p.correctCount}/${s.total} doğru</span><div class="block">${p.rank}</div></div>`).join('');
+    confetti(200);
+    return show('h-end');
+  }
+});
+
+$('btn-next').onclick = () => socket.emit('host:next');
+$('btn-reset').onclick = () => { if (confirm('Yeni oyun başlatılsın mı? Mevcut katılımcılar ve puanlar silinir.')) socket.emit('host:reset'); };
+$('btn-csv').onclick = () => location.href = '/results.csv' + (key ? '?key=' + encodeURIComponent(key) : '');
+$('chips').onclick = e => { const c = e.target.closest('.chip'); if (c && confirm('Bu katılımcı çıkarılsın mı?')) socket.emit('host:kick', c.dataset.id); };
+document.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && !$('btn-next').disabled && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); socket.emit('host:next'); } });
+</script>
+</body>
+</html>

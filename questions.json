@@ -1,0 +1,29 @@
+{
+  "title": "Operatör Eğitimi Quiz",
+  "questions": [
+    {
+      "text": "Makineyi çalıştırmadan önce ilk yapılması gereken nedir?",
+      "answers": ["Güvenlik kontrolünü yapmak", "Hızı maksimuma almak", "Ürünü yüklemek", "Mola vermek"],
+      "correct": 0,
+      "time": 20
+    },
+    {
+      "text": "Acil durdurma butonu hangi renktedir?",
+      "answers": ["Yeşil", "Mavi", "Kırmızı", "Sarı"],
+      "correct": 2,
+      "time": 15
+    },
+    {
+      "text": "Vardiya devrinde formda hangi bilgiler yazılmalıdır? (birden fazla doğru)",
+      "answers": ["Üretim adedi", "Arıza kayıtları", "Hava durumu", "Açık kalan işler"],
+      "correct": [0, 1, 3],
+      "time": 25
+    },
+    {
+      "text": "Kişisel koruyucu ekipman (KKE) yalnızca denetim günlerinde takılır.",
+      "answers": ["Doğru", "Yanlış"],
+      "correct": 1,
+      "time": 10
+    }
+  ]
+}
