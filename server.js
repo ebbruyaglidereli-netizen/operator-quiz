@@ -86,7 +86,12 @@ const games = new Map(); // ekip no -> oyun
 const archive = new Map(); // ekip no -> "Yeni oyun"dan önceki son sonuçlar (yanlışlıkla sıfırlamaya karşı)
 
 const validAvatar = v => typeof v === 'string' && /^[a-z]{2,12}:[a-z]{2,12}$/.test(v);
-function newPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
+function newPin() {
+  let p;
+  do p = String(Math.floor(100000 + Math.random() * 900000));
+  while ([...games.values()].some(g => g.pin === p));
+  return p;
+}
 function newId() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
 const teamName = t => `Ekip ${t}`;
 
@@ -370,6 +375,14 @@ io.on('connection', socket => {
 
   // --- oyuncu
   socket.on('player:teams', cb => cb({ title: quiz.title, teams: [...games.values()].map(g => ({ team: g.team, name: teamName(g.team), open: g.phase === 'lobby' })) }));
+
+  socket.on('player:checkPin', (pin, cb = () => {}) => {
+    pin = String(pin || '').replace(/\D/g, '');
+    const game = [...games.values()].find(g => g.pin === pin);
+    if (!game) return cb({ ok: false, error: 'Bu PIN ile bir oyun bulunamadı' });
+    if (game.phase !== 'lobby') return cb({ ok: false, error: `${teamName(game.team)} oyunu başladı, katılım kapalı` });
+    cb({ ok: true, team: game.team });
+  });
 
   socket.on('player:join', ({ team, name, avatar } = {}, cb = () => {}) => {
     const game = gameOf(team);

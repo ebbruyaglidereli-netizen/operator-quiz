@@ -74,6 +74,8 @@
   .team-grid button small { display: block; font-size: 13px; font-weight: 700; opacity: .9; }
   .team-grid .t1 { background: #e21b3c; } .team-grid .t2 { background: #1368ce; } .team-grid .t3 { background: #d89e00; } .team-grid .t4 { background: #26890c; }
   .team-grid .t5 { background: #864cbf; } .team-grid .t6 { background: #0aa3a3; }
+  .or { display: flex; align-items: center; gap: 10px; color: #777; font-weight: 700; font-size: 14px; }
+  .or::before, .or::after { content: ''; flex: 1; height: 2px; background: #ddd; }
   .team-tag { align-self: center; background: #46178f; color: #fff; border-radius: 999px; padding: 4px 14px; font-weight: 900; font-size: 15px; }
   .team-pill { background: rgba(0,0,0,.3); border-radius: 999px; padding: 6px 18px; font-weight: 900; font-size: 20px; }
   .linkbtn { background: none; border: 0; color: #46178f; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
@@ -87,7 +89,12 @@
   <main>
     <div class="logo shadow-text"><span class="mark"><i></i><i></i><i></i><i></i></span>Quiz!</div>
     <div class="card" id="team-card">
-      <label>Ekibini seç</label>
+      <form id="pin-form" style="display:flex;flex-direction:column;gap:10px">
+        <label for="pin">Oyun PIN'i</label>
+        <input id="pin" inputmode="numeric" autocomplete="off" placeholder="123 456" maxlength="8">
+        <button class="btn" type="submit">Katıl</button>
+      </form>
+      <div class="or"><span>veya ekibini seç</span></div>
       <div class="team-grid" id="team-grid"></div>
       <div class="error" id="pin-err"></div>
     </div>
@@ -233,6 +240,13 @@ function chooseTeam(t) {
   $('name-team').textContent = 'Ekip ' + t;
   show('s-name'); $('name').focus();
 }
+$('pin-form').onsubmit = e => {
+  e.preventDefault();
+  socket.emit('player:checkPin', $('pin').value, r => {
+    if (!r.ok) return $('pin-err').textContent = r.error;
+    $('pin').value = ''; chooseTeam(r.team);
+  });
+};
 $('team-grid').onclick = e => { const b = e.target.closest('button'); if (b) chooseTeam(+b.dataset.t); };
 $('change-team').onclick = () => { team = 0; $('name-err').textContent = ''; loadTeams(); show('s-pin'); };
 

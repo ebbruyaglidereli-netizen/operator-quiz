@@ -134,7 +134,7 @@
 <!-- LOBİ -->
 <section id="h-lobby" class="screen hidden">
   <div class="join-bar">
-    <div class="join-box"><small>Telefonundan şu adrese gir:</small><div class="url" id="join-url">…</div><small style="margin-top:10px">Telefonda bu ekibi seç:</small><div class="pinv" id="pin">——</div></div>
+    <div class="join-box"><small>Telefonundan şu adrese gir:</small><div class="url" id="join-url">…</div><small style="margin-top:10px">Oyun PIN'i:</small><div class="pinv" id="pin">——</div><small style="margin-top:6px">veya telefonda şu ekibi seç: <b id="pin-team">Ekip 1</b></small></div>
     <div class="join-box" style="padding:12px"><img id="qr" alt="QR kod"></div>
   </div>
   <div class="lobby-head"><div class="logo shadow-text"><span class="mark"><i></i><i></i><i></i><i></i></span><span id="lobby-title">Quiz</span></div><div class="count-chip">👥 <span id="pcount">0</span> katılımcı</div></div>
@@ -262,7 +262,8 @@ socket.on('state', s => {
   if (s.phase === 'lobby') {
     if (s.pin !== prevPin) loadInfo();
     $('lobby-title').textContent = s.title;
-    $('pin').textContent = s.teamName;
+    $('pin').textContent = s.pin.replace(/(\d{3})(\d{3})/, '$1 $2');
+    $('pin-team').textContent = s.teamName;
     $('pcount').textContent = s.players.length;
     $('lobby-empty').style.display = s.players.length ? 'none' : 'flex';
     const have = new Set([...$('chips').children].map(c => c.dataset.id));
