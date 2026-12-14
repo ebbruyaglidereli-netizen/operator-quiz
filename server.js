@@ -26,11 +26,31 @@ const TEAM_COUNT = Math.max(1, Math.min(12, parseInt(process.env.TEAMS, 10) || 4
 // Firebase yoksa aynı kayıt yerel data/sonuclar.json dosyasına yapılır (kendi bilgisayarında çalıştırırken).
 const COLLECTION = 'quizSonuclari';
 const store = (() => {
+  // Metindeki JSON nesnelerini sırayla bul; içinde private_key olanı al (iki kez yapıştırma vb. hatalara dayanıklı)
+  function findKey(text, src) {
+    text = text.replace(/^\uFEFF/, '');
+    const objs = [];
+    let depth = 0, start = -1, inStr = false, esc = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') { if (depth++ === 0) start = i; }
+      else if (ch === '}' && depth > 0 && --depth === 0) { try { objs.push(JSON.parse(text.slice(start, i + 1))); } catch {} }
+    }
+    const key = objs.find(o => o && o.private_key && o.client_email);
+    if (key) return key;
+    // Gizli değerleri yazmadan neyin yanlış olduğunu göster
+    console.error(`Firebase anahtarı okunamadı (${src}): ${text.length} karakter, ${text.split('\n').length} satır, ` +
+      `${objs.length} JSON nesnesi bulundu; alan adları: ${objs.map(o => '[' + Object.keys(o || {}).join(', ') + ']').join(' ') || 'yok'}. ` +
+      `Hizmet hesabı dosyasında "private_key" ve "client_email" olmalı (Proje ayarları → Hizmet hesapları → Yeni özel anahtar).`);
+    return null;
+  }
   let cred = null;
   try {
-    if (process.env.FIREBASE_SERVICE_ACCOUNT) cred = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) cred = findKey(process.env.FIREBASE_SERVICE_ACCOUNT, 'FIREBASE_SERVICE_ACCOUNT');
     else for (const f of [process.env.FIREBASE_KEY_FILE, '/etc/secrets/firebase.json', path.join(__dirname, 'firebase.json')])
-      if (f && fs.existsSync(f)) { cred = JSON.parse(fs.readFileSync(f, 'utf8')); break; }
+      if (f && fs.existsSync(f)) { cred = findKey(fs.readFileSync(f, 'utf8'), f); break; }
   } catch (e) { console.error('Firebase anahtarı okunamadı:', e.message); }
 
   if (cred) {
