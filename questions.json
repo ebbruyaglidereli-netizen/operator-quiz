@@ -156,12 +156,12 @@
       "time": 20
     },
     {
-      "text": "Bir hata için 20 ürün başarıyla test edildi. Bu, problemin tamamen çözüldüğünü kanıtlar mı?",
+      "text": "Bir hata için 20 ürün başarıyla test edildi. Problemin tamamen çözüldüğünü söyleyebilmek için ne gerekir?",
       "answers": [
-        "Hayır, kök neden ve aksiyon etkinliği doğrulanmalıdır",
-        "Evet, müşteri şikâyeti yoksa yeterlidir",
-        "Evet, üretim devam edebilir",
-        "Evet, 20 ürün yeterlidir"
+        "Kök neden ve aksiyon etkinliği doğrulanmalıdır",
+        "Müşteri şikâyeti gelmemesi yeterlidir",
+        "Ek bir şey gerekmez, üretime devam edilir",
+        "20 ürünün başarılı olması yeterlidir"
       ],
       "correct": 0,
       "time": 20
