@@ -55,10 +55,10 @@
   .gr-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; }
 
   /* skor tablosu */
-  .board { width: min(90vw, 900px); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-  .row { display: flex; align-items: center; gap: 16px; background: #fff; color: #222; border-radius: 10px; padding: 12px 20px; font-size: 28px; font-weight: 800; animation: rise .5s both; }
-  .row .rk { width: 40px; color: #5b3fd1; } .row .e { font-size: 36px; } .row .sc { margin-left: auto; }
-  .row:first-child { background: #ffd65a; }
+  .board { width: min(90vw, 900px); margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 14px; background: #fff; color: #222; border-radius: 10px; padding: 5px 20px; font-size: 24px; font-weight: 800; animation: rise .5s both; box-shadow: 0 3px 0 rgba(0,0,0,.15); }
+  .row .rk { width: 36px; color: #5b3fd1; } .row .e { font-size: 30px; } .row .sc { margin-left: auto; }
+  .row.top { background: #ffd65a; } .row.top .rk { color: #8a5a00; }
 
   /* podyum */
   .podium { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 18px; }
@@ -117,7 +117,7 @@
 
 <!-- SKOR TABLOSU -->
 <section id="h-scoreboard" class="screen hidden">
-  <h1 class="shadow-text" style="text-align:center">Sıralama</h1>
+  <h1 class="shadow-text" style="text-align:center;font-size:40px">Sıralama</h1>
   <div class="board" id="board"></div>
 </section>
 
@@ -268,15 +268,15 @@ socket.on('state', s => {
     return show('h-question');
   }
   if (s.phase === 'scoreboard') {
-    $('board').innerHTML = s.ranking.slice(0, 5).map((p, i) =>
-      `<div class="row" style="animation-delay:${i * .08}s"><span class="rk">${p.rank}</span><span class="e">${p.avatar}</span>${esc(p.name)}<span class="sc">${p.score.toLocaleString('tr-TR')}</span></div>`).join('');
+    $('board').innerHTML = s.ranking.slice(0, 10).map((p, i) =>
+      `<div class="row${p.rank <= 3 ? ' top' : ''}" style="animation-delay:${i * .08}s"><span class="rk">${p.rank}</span><span class="e">${p.avatar}</span>${esc(p.name)}<span class="sc">${p.score.toLocaleString('tr-TR')}</span></div>`).join('');
     return show('h-scoreboard');
   }
   if (s.phase === 'end') {
     $('end-title').textContent = s.title + ' — Kazananlar';
     $('podium').innerHTML = s.ranking.slice(0, 3).map(p => `
       <div class="pod p${p.rank}"><span class="e">${p.avatar}</span><span class="n">${esc(p.name)}</span>
-      <span class="s">${p.score.toLocaleString('tr-TR')} puan · ${p.correctCount}/${s.played} doğru</span><div class="block">${p.rank}</div></div>`).join('');
+      <span class="s">${p.score.toLocaleString('tr-TR')} puan</span><div class="block">${p.rank}</div></div>`).join('');
     confetti(200);
     return show('h-end');
   }

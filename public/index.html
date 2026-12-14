@@ -325,7 +325,7 @@ function render(s) {
     m.className = 'medal pop ' + (r.rank <= 3 ? 'm' + r.rank : 'mx');
     $('end-text').textContent = r.rank === 1 ? 'Bilgi şampiyonu!' : r.rank <= 3 ? 'Podyumdasın!' : `${r.rank}. oldun`;
     $('end-text').classList.toggle('wiggle', r.rank === 1);
-    $('end-sub').innerHTML = `${s.played} sorudan <b>${r.correctCount}</b> doğru · <b>${s.me.score.toLocaleString('tr-TR')}</b> puan`;
+    $('end-sub').innerHTML = `<b>${r.rank}.</b> sıradasın · <b>${s.me.score.toLocaleString('tr-TR')}</b> puan`;
     if (r.rank <= 3) confetti(r.rank === 1 ? 160 : 90);
     return show('s-end');
   }
