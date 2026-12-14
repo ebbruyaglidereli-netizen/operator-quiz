@@ -21,10 +21,20 @@
   .msg { background: rgba(0,0,0,.35); border-radius: 8px; padding: 14px 18px; font-size: 20px; font-weight: 700; width: min(92vw, 520px); }
 
   /* avatar */
-  .big-avatar { font-size: 120px; line-height: 1; width: 200px; height: 200px; display: grid; place-items: center; background: rgba(255,255,255,.14); border-radius: 24px; position: relative; }
+  .big-avatar { width: 190px; height: 240px; display: grid; place-items: end center; padding: 8px; background: rgba(255,255,255,.14); border-radius: 24px; position: relative; }
+  .big-avatar .av { width: 100%; height: 100%; }
+  #lobby-av { position: absolute; inset: 8px; }
+  #s-avatar main { justify-content: flex-start; padding-top: 14px; gap: 12px; }
+  #avatar-preview { width: 130px; height: 170px; flex: none; }
+  .av { display: block; }
+  .avatar-badge .av { width: 44px; height: 44px; }
+  .av-tabs { display: grid; grid-template-columns: 1fr 1fr; width: min(94vw, 440px); background: #fff; border-radius: 10px; padding: 4px; gap: 4px; }
+  .av-tabs button { padding: 10px; border-radius: 7px; background: transparent; color: #333; font-weight: 800; font-size: 16px; min-height: 44px; }
+  .av-tabs button.on { background: #5b3fd1; color: #fff; }
   .edit-btn { position: absolute; right: -10px; top: -10px; width: 44px; height: 44px; border-radius: 50%; background: #fff; font-size: 20px; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
-  .avatar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: min(94vw, 440px); max-height: 46dvh; overflow-y: auto; padding: 4px; }
-  .avatar-grid button { font-size: 38px; aspect-ratio: 1; border-radius: 12px; background: rgba(255,255,255,.12); }
+  .avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(94vw, 440px); max-height: 38dvh; overflow-y: auto; padding: 4px; }
+  .avatar-grid button { aspect-ratio: 1; border-radius: 12px; background: rgba(255,255,255,.14); padding: 6px; display: grid; place-items: center; }
+  .avatar-grid button .av { width: 100%; height: 100%; }
   .avatar-grid button.sel { background: #fff; box-shadow: 0 0 0 3px #b47cff; }
 
   /* countdown */
@@ -91,8 +101,8 @@
 <!-- 3) Avatar seçimi -->
 <section id="s-avatar" class="screen hidden">
   <main>
-    <div class="big-avatar" id="avatar-preview">🦊</div>
-    <h2>Karakterini seç</h2>
+    <div class="big-avatar" id="avatar-preview"></div>
+    <div class="av-tabs"><button type="button" class="on" data-tab="c">Karakter</button><button type="button" data-tab="a">Aksesuar</button></div>
     <div class="avatar-grid" id="avatar-grid"></div>
     <button class="btn light" id="avatar-done" style="width:min(92vw,400px)">Bitti</button>
   </main>
@@ -101,7 +111,7 @@
 <!-- 4) Lobi -->
 <section id="s-lobby" class="screen hidden">
   <main>
-    <div class="big-avatar pop" id="lobby-avatar">🦊<button class="edit-btn" id="edit-avatar" aria-label="Karakteri değiştir">✏️</button></div>
+    <div class="big-avatar pop" id="lobby-avatar"><span id="lobby-av"></span><button class="edit-btn" id="edit-avatar" aria-label="Karakteri değiştir">✏️</button></div>
     <h1 class="shadow-text" id="lobby-name"></h1>
     <h2 class="shadow-text">Katıldın! Adını ekranda görüyor musun?</h2>
     <div class="msg">Oyunun başlaması bekleniyor… <div class="spinner" style="margin:12px auto 0;width:36px;height:36px;border-width:6px"></div></div>
@@ -169,18 +179,20 @@
 
 <!-- alt çubuk -->
 <footer class="bottombar hidden" id="bottombar">
-  <div class="avatar-badge" id="bb-avatar">🦊</div>
+  <div class="avatar-badge" id="bb-avatar"></div>
   <div class="grow"><div class="name" id="bb-name"></div><span class="score" id="bb-score">0</span></div>
 </footer>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/shapes.js"></script>
+<script src="/avatars.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const socket = io({ transports: ['websocket', 'polling'] });
 let pin = new URLSearchParams(location.search).get('pin') || '';
 let me = JSON.parse(localStorage.getItem('quiz-player') || 'null'); // {id, pin, name, avatar}
-let avatar = me?.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)];
+let avatar = Avatars.valid(me?.avatar) ? me.avatar : Avatars.random();
+let avTab = 'c';
 let state = null, timers = [], lastKey = '', chosen = null;
 
 function show(id) {
@@ -216,21 +228,28 @@ $('name-form').onsubmit = e => {
 
 // ---- Avatar
 function openAvatar() {
-  $('avatar-preview').textContent = avatar;
-  $('avatar-grid').innerHTML = AVATARS.map(a => `<button class="${a === avatar ? 'sel' : ''}" data-a="${a}">${a}</button>`).join('');
+  $('avatar-preview').innerHTML = Avatars.full(avatar);
+  drawAvatarGrid();
   show('s-avatar');
+}
+function drawAvatarGrid() {
+  const { c, a } = Avatars.parse(avatar);
+  const opts = avTab === 'c' ? Avatars.CHAR_IDS.map(x => x + ':' + a) : Avatars.ACC_IDS.map(x => c + ':' + x);
+  $('avatar-grid').innerHTML = opts.map(v => `<button type="button" class="${v === avatar ? 'sel' : ''}" data-a="${v}">${Avatars.head(v)}</button>`).join('');
+  document.querySelectorAll('.av-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === avTab));
 }
 $('avatar-grid').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   avatar = b.dataset.a;
   document.querySelectorAll('#avatar-grid button').forEach(x => x.classList.toggle('sel', x === b));
-  $('avatar-preview').textContent = avatar;
+  $('avatar-preview').innerHTML = Avatars.full(avatar);
   $('avatar-preview').classList.remove('pop'); void $('avatar-preview').offsetWidth; $('avatar-preview').classList.add('pop');
   socket.emit('player:avatar', avatar);
   me.avatar = avatar; localStorage.setItem('quiz-player', JSON.stringify(me));
 };
 $('avatar-done').onclick = () => { lastKey = ''; state ? render(state) : show('s-lobby'); };
 $('edit-avatar').onclick = openAvatar;
+document.querySelector('.av-tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; avTab = b.dataset.tab; drawAvatarGrid(); };
 
 // ---- bağlantı / yeniden bağlanma
 socket.on('connect', () => {
@@ -246,7 +265,7 @@ socket.on('kicked', () => {
 socket.on('state', s => { state = s; if (!$('s-avatar').classList.contains('hidden') && s.phase === 'lobby') { updateBar(s); return; } render(s); });
 
 function updateBar(s) {
-  $('bb-avatar').textContent = s.me.avatar;
+  $('bb-avatar').innerHTML = Avatars.head(s.me.avatar);
   $('bb-name').textContent = s.me.name;
   $('bb-score').textContent = s.me.score.toLocaleString('tr-TR');
 }
@@ -263,7 +282,7 @@ function render(s) {
 
   if (s.phase === 'lobby') {
     setMood();
-    $('lobby-avatar').firstChild.textContent = s.me.avatar;
+    $('lobby-av').innerHTML = Avatars.full(s.me.avatar);
     $('lobby-name').textContent = s.me.name;
     return show('s-lobby');
   }

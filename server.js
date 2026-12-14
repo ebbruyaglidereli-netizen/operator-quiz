@@ -89,6 +89,7 @@ const game = {
   players: new Map(), // id -> player
 };
 
+const validAvatar = v => typeof v === 'string' && /^[a-z]{2,12}:[a-z]{2,12}$/.test(v);
 function newPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
 function newId() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
 
@@ -313,7 +314,7 @@ io.on('connection', socket => {
     if ([...game.players.values()].some(p => p.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr')))
       return cb({ ok: false, error: 'Bu ad alınmış, başka bir ad deneyin' });
     const p = {
-      id: newId(), name, avatar: avatar || '🦊', score: 0, streak: 0, correctCount: 0,
+      id: newId(), name, avatar: validAvatar(avatar) ? avatar : 'fox:none', score: 0, streak: 0, correctCount: 0,
       answers: [], socketId: socket.id, online: true,
     };
     game.players.set(p.id, p);
@@ -335,7 +336,8 @@ io.on('connection', socket => {
   socket.on('player:avatar', avatar => {
     const p = game.players.get(socket.data.playerId);
     if (!p) return;
-    p.avatar = String(avatar).slice(0, 8);
+    if (!validAvatar(avatar)) return;
+    p.avatar = avatar;
     broadcast();
   });
 
