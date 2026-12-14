@@ -215,7 +215,6 @@ function playerState(p) {
       behind: me.rank > 1 ? { name: r[me.rank - 2].name, gap: r[me.rank - 2].score - me.score } : null,
       correctCount: p.correctCount,
     };
-    if (game.phase === 'reveal') s.correctAnswers = q.correct.map(i => q.answers[i]);
   }
   return s;
 }

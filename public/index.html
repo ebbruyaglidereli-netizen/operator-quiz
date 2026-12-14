@@ -154,7 +154,6 @@
     <div class="streak" id="r-streak"></div>
     <div class="points rise" id="r-points">+ 0</div>
     <div class="msg rise" id="r-rank"></div>
-    <div class="shadow-text" id="r-answer" style="font-weight:700;opacity:.9"></div>
   </main>
 </section>
 
@@ -313,7 +312,6 @@ function render(s) {
     $('r-rank').innerHTML = r.rank <= 3
       ? `🏆 Podyumdasın! <b>${r.rank}.</b> sıradasın`
       : `<b>${r.rank}.</b> sıradasın` + (r.behind ? `<br><span style="font-size:16px;opacity:.85">${esc(r.behind.name)} ile aranda ${r.behind.gap.toLocaleString('tr-TR')} puan var</span>` : '');
-    $('r-answer').textContent = (!r.correct && s.correctAnswers) ? `Doğru cevap: ${s.correctAnswers.join(' / ')}` : '';
     if (s.phase === 'reveal' && r.correct) navigator.vibrate?.(80);
     if (s.phase === 'reveal' && !r.correct) navigator.vibrate?.([60, 60, 60]);
     return show('s-result');
