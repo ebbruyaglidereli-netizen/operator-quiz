@@ -90,6 +90,13 @@
   <div id="lobby-empty" class="center" style="display:flex;opacity:.7;font-size:24px;font-weight:700">Katılımcılar bekleniyor…</div>
 </section>
 
+<!-- OYUN BAŞLIYOR 3-2-1 -->
+<section id="h-starting" class="screen center hidden">
+  <h1 class="shadow-text" id="st-title">Quiz</h1>
+  <div class="bigcount pulse" id="st-count" style="width:300px;height:300px;font-size:180px">3</div>
+  <div class="count-chip" id="st-players">0 katılımcı</div>
+</section>
+
 <!-- HAZIR OL -->
 <section id="h-getready" class="screen center hidden">
   <div class="count-chip" id="gr-num">Soru 1 / 10</div>
@@ -156,7 +163,7 @@ async function loadInfo() {
   $('qr').src = r.qr;
 }
 
-const NEXT_LABEL = { lobby: 'Başlat ▶', getready: '…', question: 'Süreyi bitir ⏭', reveal: 'Sıralama ▶', scoreboard: 'Sonraki soru ▶', end: '' };
+const NEXT_LABEL = { lobby: 'Başlat ▶', starting: '', getready: '…', question: 'Süreyi bitir ⏭', reveal: 'Sıralama ▶', scoreboard: 'Sonraki soru ▶', end: '' };
 
 socket.on('state', s => {
   const prev = S; const prevPin = S?.pin; S = s;
@@ -164,7 +171,7 @@ socket.on('state', s => {
   const btn = $('btn-next');
   btn.textContent = s.phase === 'reveal' && s.qIndex === s.total - 1 ? 'Kazananlar 🏆' : NEXT_LABEL[s.phase];
   btn.classList.toggle('hidden', !NEXT_LABEL[s.phase]);
-  btn.disabled = s.phase === 'getready' || (s.phase === 'lobby' && !s.players.length);
+  btn.disabled = s.phase === 'getready' || s.phase === 'starting' || (s.phase === 'lobby' && !s.players.length);
   btn.style.opacity = btn.disabled ? .5 : 1;
   $('btn-reset').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase) || (s.phase === 'lobby' && !s.players.length));
   $('btn-csv').classList.toggle('hidden', s.phase !== 'end');
@@ -196,6 +203,26 @@ socket.on('state', s => {
   }
   lastKey = k; clearTimers();
 
+  if (s.phase === 'starting') {
+    $('st-title').textContent = s.title;
+    $('st-players').textContent = `${s.players.length} katılımcı`;
+    const el = $('st-count'), end = Date.now() + s.countdownMs;
+    let last = null;
+    const tick = () => {
+      const left = end - Date.now() - 800;
+      const v = left > 0 ? String(Math.ceil(left / 1000)) : 'Başla!';
+      if (v === last) return;
+      last = v;
+      el.textContent = v;
+      el.classList.toggle('go', v === 'Başla!');
+      el.style.fontSize = v === 'Başla!' ? '110px' : '180px';
+      el.style.width = v === 'Başla!' ? 'auto' : '300px';
+      el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+      if (musicOn) Music.sfx(v === 'Başla!' ? 'go' : 'count');
+    };
+    tick(); timers.push(setInterval(tick, 100));
+    return show('h-starting');
+  }
   if (s.phase === 'getready') {
     $('gr-num').textContent = `Soru ${s.qIndex + 1} / ${s.total}`;
     $('gr-text').textContent = s.question.text;

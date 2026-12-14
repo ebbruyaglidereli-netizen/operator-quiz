@@ -127,6 +127,8 @@ window.Music = (function () {
   function sfx(name) {
     init();
     const t = ctx.currentTime + 0.02;
+    if (name === 'count') { tone(N(76), t, 0.35, 'square', 0.12); tone(N(64), t, 0.35, 'triangle', 0.12); kick(t); }
+    if (name === 'go') { [72, 76, 79, 84].forEach(n => tone(N(n), t, 0.9, 'square', 0.07)); kick(t); noise(t, 1.2, 0.15, 5000); }
     if (name === 'tick') tone(N(84), t, 0.08, 'square', 0.12);
     if (name === 'tock') tone(N(96), t, 0.1, 'square', 0.14);
     if (name === 'gong') { [60, 64, 67, 72].forEach((n, i) => tone(N(n), t + i * 0.06, 1.2, 'triangle', 0.15)); noise(t, 0.3, 0.1, 2000); }

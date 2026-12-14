@@ -108,6 +108,15 @@
   </main>
 </section>
 
+<!-- 4b) Oyun başlıyor: 3-2-1 -->
+<section id="s-starting" class="screen hidden">
+  <main>
+    <h2 class="shadow-text" id="st-title">Quiz</h2>
+    <div class="bigcount pulse" id="st-count">3</div>
+    <h2 class="shadow-text">Oyun başlıyor!</h2>
+  </main>
+</section>
+
 <!-- 5) Hazır ol -->
 <section id="s-getready" class="screen hidden">
   <div class="topbar"><span class="pill" id="gr-num">1</span><span></span><span style="width:48px"></span></div>
@@ -258,6 +267,12 @@ function render(s) {
     $('lobby-name').textContent = s.me.name;
     return show('s-lobby');
   }
+  if (s.phase === 'starting') {
+    setMood();
+    $('st-title').textContent = s.title;
+    runCountdown($('st-count'), Date.now() + s.countdownMs);
+    return show('s-starting');
+  }
   if (s.phase === 'getready') {
     setMood(); chosen = null;
     $('gr-num').textContent = n; $('gr-title').textContent = `Soru ${n}`;
@@ -316,6 +331,23 @@ function render(s) {
     if (r.rank <= 3) confetti(r.rank === 1 ? 160 : 90);
     return show('s-end');
   }
+}
+
+// 3-2-1-Başla! (son 800 ms "Başla!")
+function runCountdown(el, end, onChange) {
+  let last = null;
+  const tick = () => {
+    const left = end - Date.now() - 800;
+    const v = left > 0 ? String(Math.ceil(left / 1000)) : 'Başla!';
+    if (v === last) return;
+    last = v;
+    el.textContent = v;
+    el.classList.toggle('go', v === 'Başla!');
+    el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+    navigator.vibrate?.(v === 'Başla!' ? 120 : 40);
+    onChange && onChange(v);
+  };
+  tick(); timers.push(setInterval(tick, 100));
 }
 
 $('tiles').onclick = e => {

@@ -14,6 +14,7 @@ const { Server } = require('socket.io');
 const PORT = process.env.PORT || 3000;
 const HOST_KEY = process.env.HOST_KEY || ''; // boş değilse sunucu ekranı bu şifreyi ister
 const GET_READY_SECONDS = 4;
+const START_COUNTDOWN_MS = 3800; // 3-2-1 + "Başla!"
 
 // ---------------------------------------------------------------- sorular
 function parseCsvLine(line, sep) {
@@ -164,6 +165,7 @@ function hostState() {
     qIndex: game.qIndex,
     players: [...game.players.values()].map(publicPlayer),
   };
+  if (game.phase === 'starting') base.countdownMs = Math.max(0, game.countdownEndsAt - Date.now());
   if (q && ['getready', 'question', 'reveal'].includes(game.phase)) {
     base.question = { text: q.text, answers: q.answers, time: q.time, image: q.image };
     base.remaining = game.phase === 'question'
@@ -190,6 +192,7 @@ function playerState(p) {
     total: quiz.questions.length,
     me: { id: p.id, name: p.name, avatar: p.avatar, score: p.score },
   };
+  if (game.phase === 'starting') s.countdownMs = Math.max(0, game.countdownEndsAt - Date.now());
   if (game.phase === 'getready' || game.phase === 'question') s.getReadyMs = Math.max(0, game.getReadyEndsAt - Date.now());
   if (game.phase === 'question') {
     s.question = { text: q.text, answers: q.answers, time: q.time, multi: q.correct.length > 1 };
@@ -246,7 +249,14 @@ function endQuestion() {
 }
 
 function next() {
-  if (game.phase === 'lobby') return game.players.size ? startQuestion(0) : null;
+  if (game.phase === 'lobby') {
+    if (!game.players.size) return;
+    game.phase = 'starting';
+    game.countdownEndsAt = Date.now() + START_COUNTDOWN_MS;
+    broadcast();
+    game.timer = setTimeout(() => startQuestion(0), START_COUNTDOWN_MS);
+    return;
+  }
   if (game.phase === 'question') return endQuestion();
   if (game.phase === 'reveal') {
     game.phase = game.qIndex >= quiz.questions.length - 1 ? 'end' : 'scoreboard';
