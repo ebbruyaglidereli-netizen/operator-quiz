@@ -1,5 +1,5 @@
 // Uygulamaya özel arka plan müziği (Web Audio ile üretilir, dosya gerekmez).
-// İsterseniz public/music/ klasörüne lobby.mp3, question.mp3, end.mp3 koyun; varsa onlar çalar.
+// İsterseniz public/music/ klasörüne telifsiz lobby.mp3, q0.mp3 … q5.mp3, end.mp3 koyun; varsa onlar çalar.
 window.Music = (function () {
   let ctx = null, master = null, timer = null, mode = null, step = 0, nextTime = 0, muted = false, files = {};
   const N = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI -> Hz
@@ -24,6 +24,20 @@ window.Music = (function () {
       hat: true, tense: true,
     },
   };
+  // Her soruda farklı müzik: akorlardan arpej üreten 5 ek parça
+  const arpSong = (bpm, chords, bass, pattern, opts = {}) => {
+    const melody = [];
+    chords.forEach(c => { const pool = [c[0], c[1], c[2], c[0] + 12, c[1] + 12, c[2] + 12, c[0] + 24];
+      pattern.forEach(i => melody.push(i < 0 ? -1 : pool[i] + 12)); });
+    return { bpm, chords, bass, melody, hat: true, ...opts };
+  };
+  SONGS.q0 = SONGS.question;
+  SONGS.q1 = arpSong(128, [[62, 66, 69], [59, 62, 66], [55, 59, 62], [57, 61, 64]], [38, 35, 31, 33], [0, 2, 4, 2, 3, 2, 1, 2], { wave: 'triangle', swing: true });
+  SONGS.q2 = arpSong(146, [[52, 55, 59], [48, 52, 55], [45, 48, 52], [47, 51, 54]], [28, 24, 33, 35], [0, -1, 0, 1, 2, 1, 3, -1], { tense: true, wave: 'sawtooth', octBass: true });
+  SONGS.q3 = arpSong(118, [[53, 57, 60], [50, 53, 57], [58, 62, 65], [48, 52, 55]], [29, 26, 34, 36], [3, -1, 2, 3, -1, 4, 2, 1], { octBass: true, wave: 'square' });
+  SONGS.q4 = arpSong(158, [[55, 59, 62], [52, 55, 59], [48, 52, 55], [50, 54, 57]], [31, 28, 36, 38], [0, 1, 2, 3, 4, 3, 2, 1], { wave: 'square' });
+  SONGS.q5 = arpSong(134, [[48, 51, 55], [44, 48, 51], [51, 55, 58], [43, 47, 50]], [36, 32, 39, 31], [0, 2, 1, 3, 2, 4, 3, 5], { tense: true, wave: 'triangle' });
+  const QUESTION_SONGS = 6;
 
   function init() {
     if (ctx) return;
@@ -74,9 +88,10 @@ window.Music = (function () {
       if (song.hat && pos % 2 === 1) noise(t, 0.04, 0.05);
       if (song.tense && pos % 4 === 2) noise(t, 0.08, 0.04, 3000);
       if (pos % 4 === 0) tone(N(song.bass[bar]), t, s16 * 3.5, 'sawtooth', 0.08, 0.005);
+      if (song.octBass && pos % 4 === 2) tone(N(song.bass[bar] + 12), t, s16 * 1.5, 'sawtooth', 0.06, 0.005);
       if (pos === 0 || pos === 8) song.chords[bar].forEach(n => tone(N(n), t, s16 * 7, 'triangle', 0.05, 0.03));
-      if (pos % 2 === 0) { const m = song.melody[(step / 2) % song.melody.length]; if (m > 0) tone(N(m), t, s16 * 1.8, 'square', 0.035); }
-      nextTime += s16; step++;
+      if (pos % 2 === 0) { const m = song.melody[(step / 2) % song.melody.length]; if (m > 0) tone(N(m), t, s16 * 1.8, song.wave || 'square', song.wave === 'triangle' ? 0.07 : 0.035); }
+      nextTime += song.swing ? s16 * (pos % 2 === 0 ? 1.25 : 0.75) : s16; step++;
     }
   }
 
@@ -130,5 +145,5 @@ window.Music = (function () {
     Object.values(files).forEach(a => a.muted = m);
   }
 
-  return { play, stop, sfx, setMuted, get muted() { return muted; }, unlock: () => { init(); ctx.resume(); } };
+  return { play, stop, questionSong: i => 'q' + (i % QUESTION_SONGS), sfx, setMuted, get muted() { return muted; }, unlock: () => { init(); ctx.resume(); } };
 })();

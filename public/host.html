@@ -257,12 +257,12 @@ $('btn-next').onclick = () => socket.emit('host:next');
 
 // ---- müzik
 let musicOn = false;
-const MUSIC_FOR = { lobby: 'lobby', getready: 'question', question: 'question' };
+const musicFor = s => s.phase === 'lobby' ? 'lobby' : (s.phase === 'getready' || s.phase === 'question') ? Music.questionSong(s.qIndex) : null;
 function sound(prev, s) {
   if (!musicOn) return;
   if (s.phase === 'lobby' && prev?.phase === 'lobby' && s.players.length > prev.players.length) Music.sfx('join');
   if (prev?.phase === s.phase && prev?.qIndex === s.qIndex) return;
-  if (MUSIC_FOR[s.phase]) Music.play(MUSIC_FOR[s.phase]); else Music.stop();
+  const track = musicFor(s); if (track) Music.play(track); else Music.stop();
   if (s.phase === 'reveal') Music.sfx('gong');
   if (s.phase === 'scoreboard') Music.sfx('drum');
   if (s.phase === 'end') { Music.play('end').then(() => {}); Music.sfx('fanfare'); }
@@ -271,7 +271,7 @@ function setMusic(on) {
   musicOn = on;
   $('btn-music').textContent = on ? '🔊 Müzik' : '🔇 Müziği aç';
   Music.setMuted(!on);
-  if (on) { Music.unlock(); if (S && MUSIC_FOR[S.phase]) Music.play(MUSIC_FOR[S.phase]); }
+  if (on) { Music.unlock(); const track = S && musicFor(S); if (track) Music.play(track); }
   else Music.stop();
   try { localStorage.setItem('host-music', on ? '1' : '0'); } catch {}
 }
