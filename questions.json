@@ -1,29 +1,258 @@
 {
-  "title": "Operatör Eğitimi Quiz",
+  "title": "Kalite ve Üretim Quizi",
   "questions": [
     {
-      "text": "Makineyi çalıştırmadan önce ilk yapılması gereken nedir?",
-      "answers": ["Güvenlik kontrolünü yapmak", "Hızı maksimuma almak", "Ürünü yüklemek", "Mola vermek"],
+      "text": "Festo OU1'de 2027 yılı için belirlenen kalite hedefi nedir?",
+      "answers": [
+        "Kontrol sürelerini kaldırmak",
+        "Tüm makineleri değiştirmek",
+        "Sıfır müşteri şikâyeti",
+        "Üretimi iki katına çıkarmak"
+      ],
+      "correct": 2,
+      "time": 20
+    },
+    {
+      "text": "Balık Kılçığı yöntemi ne için kullanılır?",
+      "answers": [
+        "Olası hata nedenlerini sistematik olarak belirlemek",
+        "Üretim hızını hesaplamak",
+        "Stok miktarını hesaplamak",
+        "Çalışan performansını puanlamak"
+      ],
       "correct": 0,
       "time": 20
     },
     {
-      "text": "Acil durdurma butonu hangi renktedir?",
-      "answers": ["Yeşil", "Mavi", "Kırmızı", "Sarı"],
-      "correct": 2,
-      "time": 15
-    },
-    {
-      "text": "Vardiya devrinde formda hangi bilgiler yazılmalıdır? (birden fazla doğru)",
-      "answers": ["Üretim adedi", "Arıza kayıtları", "Hava durumu", "Açık kalan işler"],
-      "correct": [0, 1, 3],
-      "time": 25
-    },
-    {
-      "text": "Kişisel koruyucu ekipman (KKE) yalnızca denetim günlerinde takılır.",
-      "answers": ["Doğru", "Yanlış"],
+      "text": "5S'in ilk adımı hangisidir?",
+      "answers": [
+        "Sürdür",
+        "Ayıkla",
+        "Standartlaştır",
+        "Temizle"
+      ],
       "correct": 1,
-      "time": 10
+      "time": 20
+    },
+    {
+      "text": "Takt Time neyi ifade eder?",
+      "answers": [
+        "Makinenin bakım süresini",
+        "Ürünün depoda bekleme süresini",
+        "Müşteri talebine göre gereken üretim ritmini",
+        "Operatörün mola süresini"
+      ],
+      "correct": 2,
+      "time": 20
+    },
+    {
+      "text": "Kontrol planı bize hangi bilgiyi verir?",
+      "answers": [
+        "Hangi ürünün ne kadar satıldığını",
+        "Neyin, nasıl ve ne zaman kontrol edileceğini",
+        "Günlük üretim hedeflerini",
+        "Çalışanların izin günlerini"
+      ],
+      "correct": 1,
+      "time": 20
+    },
+    {
+      "text": "CIP (Sürekli İyileştirme) yaklaşımının temel amacı nedir?",
+      "answers": [
+        "Sadece üretim miktarını artırmak",
+        "Problemleri gizlemek",
+        "İsrafı azaltıp iyileştirmeleri kalıcı hale getirmek",
+        "Bütün işlemleri hızlandırmak"
+      ],
+      "correct": 2,
+      "time": 20
+    },
+    {
+      "text": "Aşağıdakilerden hangisi Festo'nun 6 Mavi Kalite Kuralından biri değildir?",
+      "answers": [
+        "Hedeflerimi ve KPI'larımı biliyorum.",
+        "Üretim hedeflerine ulaşmak için kalite kontrollerini gerektiğinde atlayabilirim.",
+        "Kalitenin sürekli geliştiğini biliyorum.",
+        "Sorunlar hakkında açıkça konuşurum."
+      ],
+      "correct": 1,
+      "time": 20
+    },
+    {
+      "text": "5S uygulamasında temizlik yaparken aşağıdakilerden hangisi de hedeflenir?",
+      "answers": [
+        "Makine arızalarını gizlemek",
+        "Kontrol ihtiyacını ortadan kaldırmak",
+        "Üretim kayıtlarını azaltmak",
+        "Anormallikleri erken fark etmek"
+      ],
+      "correct": 3,
+      "time": 20
+    },
+    {
+      "text": "Bir ürünün kaliteli olması için aşağıdakilerden hangisi yeterlidir?",
+      "answers": [
+        "Hızlı üretilmesi",
+        "Tüm teknik ve müşteri gerekliliklerini karşılaması",
+        "Sadece çalışması",
+        "Sadece güzel görünmesi"
+      ],
+      "correct": 1,
+      "time": 20
+    },
+    {
+      "text": "BOM listesi neyi gösterir?",
+      "answers": [
+        "Üretimde kullanılacak malzemeleri",
+        "Makine bakım tarihlerini",
+        "Günlük kalite hatalarını",
+        "Çalışan listesini"
+      ],
+      "correct": 0,
+      "time": 20
+    },
+    {
+      "text": "Aşağıdaki sektörlerden hangisi Festo'nun faaliyet gösterdiği sektörler arasında yer almaz?",
+      "answers": [
+        "Gıda ve Ambalaj",
+        "Madencilik ve Kömür Çıkarma",
+        "Medikal",
+        "Otomotiv"
+      ],
+      "correct": 1,
+      "time": 20
+    },
+    {
+      "text": "Bir operatör işlemini 20 saniyede, sonraki operatör 50 saniyede tamamlıyor. Hangi problem oluşabilir?",
+      "answers": [
+        "Kalite kontrolüne gerek kalmaz",
+        "Malzeme ihtiyacı ortadan kalkar",
+        "Üretim otomatik olarak hızlanır",
+        "İstasyonlar arasında birikme ve bekleme oluşabilir"
+      ],
+      "correct": 3,
+      "time": 20
+    },
+    {
+      "text": "Bir hata için 20 ürün başarıyla test edildi. Bu, problemin tamamen çözüldüğünü kanıtlar mı?",
+      "answers": [
+        "Hayır, kök neden ve aksiyon etkinliği doğrulanmalıdır",
+        "Evet, müşteri şikâyeti yoksa yeterlidir",
+        "Evet, üretim devam edebilir",
+        "Evet, 20 ürün yeterlidir"
+      ],
+      "correct": 0,
+      "time": 20
+    },
+    {
+      "text": "Bir üretim hattında darboğaz ne demektir?",
+      "answers": [
+        "En hızlı çalışan istasyon",
+        "En az malzeme kullanan istasyon",
+        "En fazla çalışanı olan istasyon",
+        "Üretim hızını sınırlayan istasyon"
+      ],
+      "correct": 3,
+      "time": 20
+    },
+    {
+      "text": "Üretimde NOK (uygunsuz) bir ürün tespit edildiğinde ilk doğru yaklaşım nedir?",
+      "answers": [
+        "Ürünü ayırıp ilgili kişilere bildirmek",
+        "Kontrol yapmadan tekrar üretime vermek",
+        "Görmezden gelmek",
+        "Ürünü diğer ürünlerin arasına koymak"
+      ],
+      "correct": 0,
+      "time": 20
+    },
+    {
+      "text": "OIS dokümanının temel amacı nedir?",
+      "answers": [
+        "Depodaki ürünleri saymak",
+        "Ürün satış fiyatını belirlemek",
+        "Çalışma saatlerini hesaplamak",
+        "Üretim işlemlerinin standart şekilde yapılmasını sağlamak"
+      ],
+      "correct": 3,
+      "time": 20
+    },
+    {
+      "text": "100 krimp ürününün 8'i çekme testinden kaldı. En doğru yaklaşım hangisidir?",
+      "answers": [
+        "8 ürünü ayırıp hiçbir araştırma yapmamak",
+        "Olası nedenleri analiz edip kanıtlarla doğrulamak",
+        "Test limitini değiştirmek",
+        "Operatörü doğrudan sorumlu tutmak"
+      ],
+      "correct": 1,
+      "time": 20
+    },
+    {
+      "text": "Festo hangi yılda kurulmuştur?",
+      "answers": [
+        "1950",
+        "1935",
+        "1925",
+        "1940"
+      ],
+      "correct": 2,
+      "time": 20
+    },
+    {
+      "text": "PUKÖ döngüsünde bir iyileştirme uygulandıktan sonra ne yapılmalıdır?",
+      "answers": [
+        "Hiç kontrol edilmeden standartlaştırılmalıdır",
+        "Hemen başka bir projeye geçilmelidir",
+        "Kontrol kayıtları silinmelidir",
+        "Sonuçlar ölçülüp önceki durumla karşılaştırılmalıdır"
+      ],
+      "correct": 3,
+      "time": 20
+    },
+    {
+      "text": "8D problem çözme yönteminde D4 aşamasının amacı nedir?",
+      "answers": [
+        "Kök nedenleri belirlemek ve doğrulamak",
+        "Üretim hedefini artırmak",
+        "Ekibi ödüllendirmek",
+        "Ürünü paketlemek"
+      ],
+      "correct": 0,
+      "time": 20
+    },
+    {
+      "text": "5S uygulamasında her el aletinin belirlenmiş bir yere konulması hangi adımdır?",
+      "answers": [
+        "Ayıkla",
+        "Temizle",
+        "Düzenle",
+        "Sürdür"
+      ],
+      "correct": 2,
+      "time": 20
+    },
+    {
+      "text": "Aşağıdakilerden hangisi yalın üretimde israf örneğidir?",
+      "answers": [
+        "Gereksiz malzeme taşımak",
+        "Makine bakımını gerçekleştirmek",
+        "Malzemeleri belirlenmiş alanlarda düzenli tutmak",
+        "Standart iş talimatını uygulamak"
+      ],
+      "correct": 0,
+      "time": 20
+    },
+    {
+      "text": "VAVE ürünü fonksiyon testinden başarıyla geçti ancak etiketi eksik. Bu durumda en doğru yaklaşım hangisidir?",
+      "answers": [
+        "Ürünü tekrar fonksiyon testine sokup başarılıysa sevk etmek",
+        "Etiket eksikliğini kontrol formuna kaydedip ürünü sevk etmek",
+        "Ürünü ayırmak, etiket eksikliğini gidermek ve gerekli kontrollerden sonra sevkiyata onay vermek",
+        "Fonksiyon testi başarılı olduğu için sevkiyata onay vermek"
+      ],
+      "correct": 2,
+      "time": 20
     }
   ]
 }
