@@ -64,7 +64,7 @@ const store = (() => {
         kind: 'firebase',
         save: doc => db.collection(COLLECTION).doc(doc.id).set(doc),
         async latest() {
-          const snap = await db.collection(COLLECTION).orderBy('updatedAt', 'desc').limit(200).get();
+          const snap = await db.collection(COLLECTION).orderBy('updatedAt', 'desc').limit(40).get();
           return snap.docs.map(d => d.data());
         },
       };
@@ -174,25 +174,36 @@ function persist(game) {
     startedAt: game.startedAt, updatedAt: Date.now(), played: game.qIndex + 1, finished: game.phase === 'end',
     players: snapshot(game).map(p => ({ ...p, answers: quiz.questions.map((_, i) => p.answers[i] || null) })),
   };
-  archive.set(game.team, { at: doc.updatedAt, saved: true, players: doc.players });
   store.save(doc).catch(e => console.error('Kayıt yapılamadı:', e.message));
 }
 
-// Sunucu açılınca her ekibin en son kaydedilen oyununu geri yükle
-store.latest().then(docs => {
-  for (const d of docs) {
-    if (!games.has(d.team) || archive.has(d.team)) continue;
-    archive.set(d.team, { at: d.updatedAt, saved: true, players: d.players.map(p => ({ ...p, answers: p.answers.map(a => a || undefined) })) });
-  }
-  if (docs.length) console.log(`  ${archive.size} ekibin son sonuçları kayıttan yüklendi`);
-  io.to('overall').emit('overall', overall());
-}).catch(e => console.error('Kayıtlar okunamadı:', e.message));
+// Bitmiş/sıfırlanmış oyunların sonuçları kayıttan (Firebase) okunur; kayıttan silinen oyun sayfadan da kalkar.
+// En fazla 30 sn'de bir okunur (Firebase ücretsiz okuma kotası için).
+let archiveLoadedAt = 0, archiveLoading = null;
+function refreshArchive(force) {
+  if (archiveLoading) return archiveLoading;
+  if (!force && Date.now() - archiveLoadedAt < 30000) return Promise.resolve();
+  archiveLoading = store.latest().then(docs => {
+    archive.clear();
+    for (const d of docs) {
+      if (!games.has(d.team) || archive.has(d.team)) continue;
+      archive.set(d.team, { at: d.updatedAt, saved: true, players: d.players.map(p => ({ ...p, answers: p.answers.map(a => a || undefined) })) });
+    }
+    if (!archiveLoadedAt && archive.size) console.log(`  ${archive.size} ekibin son sonuçları kayıttan yüklendi`);
+  }).catch(e => console.error('Kayıtlar okunamadı:', e.message)).finally(() => {
+    archiveLoadedAt = Date.now();
+    archiveLoading = null;
+    io.to('overall').emit('overall', overall());
+  });
+  return archiveLoading;
+}
+setImmediate(() => refreshArchive(true));
 for (let t = 1; t <= TEAM_COUNT; t++) games.set(t, newGame(t));
 function gameOf(team) { return games.get(parseInt(team, 10)); }
 
 function resetGame(game) {
   clearTimeout(game.timer);
-  if (game.qIndex >= 0 && game.players.size) { persist(game); }
+  setTimeout(() => refreshArchive(true), 1500); // sonuçlar zaten her soru sonunda kaydedildi
   quiz = loadQuiz();
   const fresh = newGame(game.team);
   Object.assign(game, fresh);
@@ -216,6 +227,7 @@ function currentQuestion(game) { return quiz.questions[game.qIndex]; }
 
 // Tüm ekiplerin birleşik sıralaması
 function overall() {
+  refreshArchive();
   const all = [];
   const teams = [];
   for (const game of games.values()) {
