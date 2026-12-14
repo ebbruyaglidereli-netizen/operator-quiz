@@ -12,6 +12,7 @@
   h1 { margin: 0; font-size: clamp(32px, 4vw, 56px); font-weight: 900; }
   .controls { position: fixed; right: 24px; bottom: 20px; display: flex; gap: 10px; z-index: 10; }
   .controls .btn { font-size: 20px; padding: 14px 28px; }
+  .controls .btn.small { font-size: 14px; padding: 8px 14px; align-self: flex-end; opacity: .85; }
   .status { position: fixed; left: 24px; bottom: 26px; font-weight: 700; opacity: .8; }
 
   /* lobi */
@@ -129,8 +130,8 @@
 
 <div class="status" id="status"></div>
 <div class="controls">
-  <button class="btn light" id="btn-music" title="Müzik (M)">🔇 Müziği aç</button>
-  <button class="btn light hidden" id="btn-csv">⬇ Sonuçları indir (Excel)</button>
+  <button class="btn light hidden" id="btn-music" title="Müzik (M)">🔇 Müziği aç</button>
+  <button class="btn light hidden small" id="btn-csv">⬇ Sonuçlar (Excel)</button>
   <button class="btn light hidden" id="btn-end">■ Oyunu bitir</button>
   <button class="btn light hidden" id="btn-reset">↺ Yeni oyun</button>
   <button class="btn primary" id="btn-next">Başlat ▶</button>

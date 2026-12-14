@@ -45,5 +45,5 @@ Doğru cevap: hızına göre 500–1000 puan. Üst üste doğrularda seri bonusu
 - Sunucu ekranını şifrelemek için: `HOST_KEY=gizli npm start` (Windows PowerShell: `$env:HOST_KEY="gizli"; npm start`).
 
 ## Müzik
-Projeksiyon ekranında arka plan müziği çalar: lobi, her soruda farklı bir müzik (6 parça sırayla döner, son 5 saniyede tik-tak), cevap gongu, sıralama davulu, podyum fanfarı. Tarayıcılar sesi ancak bir tıklamadan sonra açar, bu yüzden sunucu ekranında herhangi bir yere bir kez tıklayın. Sağ alttaki **🔊 Müzik** butonu ya da **M** tuşu müziği açıp kapatır.
+Projeksiyon ekranında arka plan müziği çalar: lobi, her soruda farklı bir müzik (6 parça sırayla döner, son 5 saniyede tik-tak), cevap gongu, sıralama davulu, podyum fanfarı. Tarayıcılar sesi ancak bir tıklamadan sonra açar, bu yüzden sunucu ekranında herhangi bir yere bir kez tıklayın. Klavyedeki **M** tuşu müziği açıp kapatır.
 Kendi (telifsiz) müziğinizi kullanmak isterseniz `public/music/` klasörüne `lobby.mp3`, `q0.mp3` … `q5.mp3` (sorular sırayla), `end.mp3` koyun; varsa onlar çalar.
