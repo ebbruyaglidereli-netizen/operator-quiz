@@ -327,7 +327,7 @@ function render(s) {
     $('end-text').textContent = r.rank === 1 ? 'Bilgi şampiyonu!' : r.rank <= 3 ? 'Podyumdasın!' : `${r.rank}. oldun`;
     $('end-text').classList.toggle('wiggle', r.rank === 1);
     $('end-sub').innerHTML = `<b>${r.rank}.</b> sıradasın · <b>${s.me.score.toLocaleString('tr-TR')}</b> puan`;
-    if (r.rank <= 3) confettiRain.start(r.rank === 1 ? 5 : 3);
+    if (r.rank <= 3) confetti(r.rank === 1 ? 160 : 90); // telefonda tek seferlik patlama
     return show('s-end');
   }
 }
