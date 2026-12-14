@@ -110,7 +110,9 @@
   .team-grid button small { display: block; font-size: 14px; font-weight: 700; opacity: .9; }
   .team-grid .t1 { background: #e21b3c; } .team-grid .t2 { background: #1368ce; } .team-grid .t3 { background: #d89e00; } .team-grid .t4 { background: #26890c; }
   .team-grid .t5 { background: #864cbf; } .team-grid .t6 { background: #0aa3a3; }
-  .team-badge { position: fixed; top: 12px; left: 12px; z-index: 6; background: #46178f; color: #fff; border-radius: 999px; padding: 6px 18px; font-weight: 900; font-size: 22px; box-shadow: 0 3px 0 rgba(0,0,0,.25); cursor: pointer; }
+  .team-bar { position: fixed; top: 12px; left: 12px; z-index: 6; display: flex; gap: 8px; align-items: center; }
+  .team-badge { background: #46178f; color: #fff; border-radius: 999px; padding: 6px 18px; font-weight: 900; font-size: 22px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .team-back { background: #fff; color: #46178f; border-radius: 999px; padding: 7px 14px; font-weight: 800; font-size: 16px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 20; }
 </style>
 </head>
@@ -121,13 +123,14 @@
     <label style="font-size:26px">Bu sınıf hangi ekip?</label>
     <div class="team-grid" id="host-teams"></div>
     <a href="/sonuclar" target="_blank" style="color:#46178f;font-weight:700">📊 Tüm ekiplerin genel sonuçları</a>
+    <button type="button" class="btn light hidden" id="pick-cancel" style="margin-top:6px">← Vazgeç, geri dön</button>
   </div>
 </div>
 <div class="modal hidden" id="auth">
   <form class="card" id="auth-form"><label>Sunucu şifresi</label><input id="auth-key" type="password"><button class="btn primary">Giriş</button><div class="error" id="auth-err"></div></form>
 </div>
 
-<div class="team-badge hidden" id="team-badge" title="Ekibi değiştir"></div>
+<div class="team-bar hidden" id="team-bar"><span class="team-badge" id="team-badge"></span><button type="button" class="team-back" id="team-back">← Ekip değiştir</button></div>
 <!-- LOBİ -->
 <section id="h-lobby" class="screen hidden">
   <div class="join-bar">
@@ -202,6 +205,7 @@ function pickTeam() {
       const info = t.phase === 'lobby' ? `${t.players} katılımcı` : (t.phase === 'end' ? 'bitti' : 'oyunda');
       return `<button type="button" class="t${(t.team - 1) % 6 + 1}" data-t="${t.team}">${esc(t.name)}<small>${info}${t.hosts ? ' · ekran açık' : ''}</small></button>`;
     }).join('');
+    $('pick-cancel').classList.toggle('hidden', !S);
     $('teampick').classList.remove('hidden');
   });
 }
@@ -211,7 +215,8 @@ $('host-teams').onclick = e => {
   history.replaceState(null, '', '/host?ekip=' + team);
   $('teampick').classList.add('hidden'); S = null; lastKey = ''; auth();
 };
-$('team-badge').onclick = () => { if (!S || ['lobby', 'end'].includes(S.phase) || confirm('Oyun sürüyor. Yine de ekip seçimine dönülsün mü? (Bu ekibin oyunu devam eder)')) pickTeam(); };
+$('pick-cancel').onclick = () => $('teampick').classList.add('hidden');
+$('team-back').onclick = () => { if (!S || ['lobby', 'end'].includes(S.phase) || confirm('Oyun sürüyor. Yine de ekip seçimine dönülsün mü? (Bu ekibin oyunu devam eder)')) pickTeam(); };
 
 function auth() {
   if (!team) return pickTeam();
@@ -219,7 +224,7 @@ function auth() {
     if (!r.ok && r.reason === 'team') { team = 0; return pickTeam(); }
     if (!r.ok) { $('auth').classList.remove('hidden'); if (key) $('auth-err').textContent = 'Şifre hatalı'; return; }
     $('auth').classList.add('hidden'); sessionStorage.setItem('host-key', key);
-    $('team-badge').textContent = 'Ekip ' + r.team; $('team-badge').classList.remove('hidden');
+    $('team-badge').textContent = 'Ekip ' + r.team; $('team-bar').classList.remove('hidden');
     document.title = `Ekip ${r.team} · Quiz`;
   });
 }
@@ -247,6 +252,7 @@ socket.on('state', s => {
   btn.classList.toggle('hidden', !NEXT_LABEL[s.phase]);
   btn.disabled = s.phase === 'getready' || s.phase === 'starting' || (s.phase === 'lobby' && !s.players.length);
   btn.style.opacity = btn.disabled ? .5 : 1;
+  $('team-back').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase));
   $('btn-reset').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase) || (s.phase === 'lobby' && !s.players.length));
   $('btn-csv').classList.toggle('hidden', s.phase !== 'end');
   $('btn-end').classList.toggle('hidden', ['lobby', 'end'].includes(s.phase));
