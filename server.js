@@ -1,7 +1,8 @@
-// Operatör Quiz — canlı quiz sunucusu
+// Operatör Quiz — canlı quiz sunucusu (birden fazla ekip aynı anda)
 // Çalıştırma:  npm install && npm start
-// Sunucu ekranı (projeksiyon):  http://<bilgisayar-ip>:3000/host
-// Oyuncular (telefon):           http://<bilgisayar-ip>:3000
+// Sunucu ekranı (projeksiyon):  http://<adres>/host        (her sınıf kendi ekibini seçer)
+// Oyuncular (telefon):           http://<adres>/            (ekip butonuyla ya da QR ile girer)
+// Genel sonuçlar:                http://<adres>/sonuclar
 
 const express = require('express');
 const http = require('http');
@@ -15,6 +16,7 @@ const PORT = process.env.PORT || 3000;
 const HOST_KEY = process.env.HOST_KEY || ''; // boş değilse sunucu ekranı bu şifreyi ister
 const GET_READY_SECONDS = 4;
 const START_COUNTDOWN_MS = 3800; // 3-2-1 + "Başla!"
+const TEAM_COUNT = Math.max(1, Math.min(12, parseInt(process.env.TEAMS, 10) || 4));
 
 // ---------------------------------------------------------------- sorular
 function parseCsvLine(line, sep) {
@@ -79,30 +81,34 @@ function loadQuiz() {
 let quiz = loadQuiz();
 console.log(`✔ "${quiz.title}" yüklendi: ${quiz.questions.length} soru`);
 
-// ---------------------------------------------------------------- oyun durumu
-const game = {
-  pin: null,
-  phase: 'idle', // idle | lobby | getready | question | reveal | scoreboard | end
-  qIndex: -1,
-  questionStartedAt: 0,
-  timer: null,
-  players: new Map(), // id -> player
-};
+// ---------------------------------------------------------------- oyun durumu (ekip başına bir oyun)
+const games = new Map(); // ekip no -> oyun
+const archive = new Map(); // ekip no -> "Yeni oyun"dan önceki son sonuçlar (yanlışlıkla sıfırlamaya karşı)
 
 const validAvatar = v => typeof v === 'string' && /^[a-z]{2,12}:[a-z]{2,12}$/.test(v);
 function newPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
 function newId() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+const teamName = t => `Ekip ${t}`;
 
-function resetGame() {
+function newGame(team) {
+  return { team, pin: newPin(), phase: 'lobby', qIndex: -1, questionStartedAt: 0, timer: null, players: new Map() };
+}
+for (let t = 1; t <= TEAM_COUNT; t++) games.set(t, newGame(t));
+function gameOf(team) { return games.get(parseInt(team, 10)); }
+
+function resetGame(game) {
   clearTimeout(game.timer);
+  if (game.qIndex >= 0 && game.players.size) archive.set(game.team, { at: Date.now(), players: snapshot(game) });
   quiz = loadQuiz();
-  game.pin = newPin();
-  game.phase = 'lobby';
-  game.qIndex = -1;
-  game.players.clear();
+  const fresh = newGame(game.team);
+  Object.assign(game, fresh);
 }
 
-function ranking() {
+function snapshot(game) {
+  return [...game.players.values()].map(p => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score, correctCount: p.correctCount, answers: p.answers.slice(), team: game.team }));
+}
+
+function ranking(game) {
   return [...game.players.values()]
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'tr'))
     .map((p, i) => ({ ...p, rank: i + 1 }));
@@ -112,7 +118,25 @@ function publicPlayer(p) {
   return { id: p.id, name: p.name, avatar: p.avatar, score: p.score, online: p.online };
 }
 
-function currentQuestion() { return quiz.questions[game.qIndex]; }
+function currentQuestion(game) { return quiz.questions[game.qIndex]; }
+
+// Tüm ekiplerin birleşik sıralaması
+function overall() {
+  const all = [];
+  const teams = [];
+  for (const game of games.values()) {
+    let players, source = 'live';
+    if (game.qIndex >= 0 || !archive.has(game.team)) players = snapshot(game);
+    else { players = archive.get(game.team).players; source = 'archive'; }
+    teams.push({ team: game.team, name: teamName(game.team), phase: game.phase, played: game.qIndex + 1, players: players.length, source });
+    all.push(...players);
+  }
+  all.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'tr'));
+  return {
+    title: quiz.title, total: quiz.questions.length, teams,
+    ranking: all.map((p, i) => ({ rank: i + 1, team: p.team, teamName: teamName(p.team), name: p.name, avatar: p.avatar, score: p.score, correctCount: p.correctCount })),
+  };
+}
 
 // ---------------------------------------------------------------- sunucu
 const app = express();
@@ -122,6 +146,7 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/host', (req, res) => res.sendFile(path.join(__dirname, 'public', 'host.html')));
+app.get('/sonuclar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'sonuclar.html')));
 
 function lanUrls() {
   const urls = [];
@@ -134,33 +159,49 @@ function lanUrls() {
 app.get('/api/info', async (req, res) => {
   let base = process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
   if (!process.env.PUBLIC_URL && /localhost|127\.0\.0\.1/.test(base) && lanUrls()[0]) base = lanUrls()[0];
-  const joinUrl = `${base}/?pin=${game.pin || ''}`;
+  const team = parseInt(req.query.team, 10);
+  const joinUrl = gameOf(team) ? `${base}/?ekip=${team}` : `${base}/`;
   res.json({ base, joinUrl, qr: await QRCode.toDataURL(joinUrl, { margin: 1, width: 360 }) });
 });
 
-app.get('/results.csv', (req, res) => {
-  if (HOST_KEY && req.query.key !== HOST_KEY) return res.status(403).send('Yetkisiz');
-  const header = ['Sira', 'Ad', 'Puan', 'Dogru', ...quiz.questions.map((_, i) => `S${i + 1}`)];
-  const rows = ranking().map(p => [
-    p.rank, p.name, p.score, p.correctCount,
-    ...quiz.questions.map((q, i) => {
-      const a = p.answers[i];
-      if (!a) return '-';
-      return (a.correct ? 'D' : 'Y') + ` (${String.fromCharCode(65 + a.choice)})`;
-    }),
-  ]);
+app.get('/api/overall', (req, res) => res.json(overall()));
+
+function csvSend(res, filename, header, rows) {
   const csv = [header, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="quiz-sonuclari.csv"');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send('﻿' + csv);
+}
+const answerCells = p => quiz.questions.map((q, i) => {
+  const a = p.answers[i];
+  if (!a) return '-';
+  return (a.correct ? 'D' : 'Y') + ` (${String.fromCharCode(65 + a.choice)})`;
+});
+
+// /results.csv?team=2  -> tek ekip,  /results.csv?team=all (veya boş) -> tüm ekipler
+app.get('/results.csv', (req, res) => {
+  if (HOST_KEY && req.query.key !== HOST_KEY) return res.status(403).send('Yetkisiz');
+  const game = gameOf(req.query.team);
+  const qCols = quiz.questions.map((_, i) => `S${i + 1}`);
+  if (game) {
+    const rows = ranking(game).map(p => [p.rank, teamName(game.team), p.name, p.score, p.correctCount, ...answerCells(p)]);
+    return csvSend(res, `quiz-ekip${game.team}.csv`, ['Sira', 'Ekip', 'Ad', 'Puan', 'Dogru', ...qCols], rows);
+  }
+  const ov = overall();
+  const byKey = new Map();
+  for (const g of games.values()) for (const p of (g.qIndex >= 0 || !archive.has(g.team) ? snapshot(g) : archive.get(g.team).players)) byKey.set(g.team + '|' + p.name, p);
+  const rows = ov.ranking.map(r => [r.rank, r.teamName, r.name, r.score, r.correctCount, ...answerCells(byKey.get(r.team + '|' + r.name) || { answers: [] })]);
+  csvSend(res, 'quiz-tum-ekipler.csv', ['Genel Sira', 'Ekip', 'Ad', 'Puan', 'Dogru', ...qCols], rows);
 });
 
 // ---------------------------------------------------------------- yayınlar
-function hostState() {
-  const q = currentQuestion();
+function hostState(game) {
+  const q = currentQuestion(game);
   const base = {
     phase: game.phase,
     pin: game.pin,
+    team: game.team,
+    teamName: teamName(game.team),
     title: quiz.title,
     total: quiz.questions.length,
     played: game.qIndex + 1,
@@ -180,7 +221,7 @@ function hostState() {
       [...game.players.values()].filter(p => p.answers[game.qIndex]?.choice === i).length);
   }
   if (['scoreboard', 'end'].includes(game.phase)) {
-    base.ranking = ranking().map(p => {
+    base.ranking = ranking(game).map(p => {
       const points = p.answers[game.qIndex]?.points || 0;
       return { ...publicPlayer(p), rank: p.rank, correctCount: p.correctCount, points, prevScore: p.score - points };
     });
@@ -188,11 +229,13 @@ function hostState() {
   return base;
 }
 
-function playerState(p) {
-  const q = currentQuestion();
+function playerState(game, p) {
+  const q = currentQuestion(game);
   const s = {
     phase: game.phase,
     title: quiz.title,
+    team: game.team,
+    teamName: teamName(game.team),
     qIndex: game.qIndex,
     total: quiz.questions.length,
     played: game.qIndex + 1,
@@ -206,7 +249,7 @@ function playerState(p) {
     s.answered = !!p.answers[game.qIndex];
   }
   if (['reveal', 'scoreboard', 'end'].includes(game.phase)) {
-    const r = ranking();
+    const r = ranking(game);
     const me = r.find(x => x.id === p.id);
     const a = p.answers[game.qIndex];
     s.result = {
@@ -223,131 +266,155 @@ function playerState(p) {
   return s;
 }
 
-function broadcast() {
-  io.to('host').emit('state', hostState());
+let overallTimer = null;
+function broadcast(game) {
+  io.to('host:' + game.team).emit('state', hostState(game));
   for (const p of game.players.values())
-    if (p.socketId) io.to(p.socketId).emit('state', playerState(p));
+    if (p.socketId) io.to(p.socketId).emit('state', playerState(game, p));
+  // genel sonuç sayfasını en fazla saniyede bir güncelle
+  if (!overallTimer) overallTimer = setTimeout(() => { overallTimer = null; io.to('overall').emit('overall', overall()); }, 1000);
 }
 
 // ---------------------------------------------------------------- akış
-function startQuestion(index) {
+function startQuestion(game, index) {
   clearTimeout(game.timer);
   game.qIndex = index;
   game.phase = 'getready';
   game.getReadyEndsAt = Date.now() + GET_READY_SECONDS * 1000;
-  broadcast();
+  broadcast(game);
   game.timer = setTimeout(() => {
     game.phase = 'question';
     game.questionStartedAt = Date.now();
-    broadcast();
-    game.timer = setTimeout(endQuestion, currentQuestion().time * 1000 + 300);
+    broadcast(game);
+    game.timer = setTimeout(() => endQuestion(game), currentQuestion(game).time * 1000 + 300);
   }, GET_READY_SECONDS * 1000);
 }
 
-function endQuestion() {
+function endQuestion(game) {
   if (game.phase !== 'question') return;
   clearTimeout(game.timer);
   // cevap vermeyenlerin serisi bozulur
   for (const p of game.players.values()) if (!p.answers[game.qIndex]) p.streak = 0;
   game.phase = 'reveal';
-  broadcast();
+  broadcast(game);
 }
 
-function next() {
+function next(game) {
   if (game.phase === 'lobby') {
     if (!game.players.size) return;
     game.phase = 'starting';
     game.countdownEndsAt = Date.now() + START_COUNTDOWN_MS;
-    broadcast();
-    game.timer = setTimeout(() => startQuestion(0), START_COUNTDOWN_MS);
+    broadcast(game);
+    game.timer = setTimeout(() => startQuestion(game, 0), START_COUNTDOWN_MS);
     return;
   }
-  if (game.phase === 'question') return endQuestion();
+  if (game.phase === 'question') return endQuestion(game);
   if (game.phase === 'reveal') {
     game.phase = game.qIndex >= quiz.questions.length - 1 ? 'end' : 'scoreboard';
-    return broadcast();
+    return broadcast(game);
   }
-  if (game.phase === 'scoreboard') return startQuestion(game.qIndex + 1);
+  if (game.phase === 'scoreboard') return startQuestion(game, game.qIndex + 1);
 }
 
 // ---------------------------------------------------------------- socket
 io.on('connection', socket => {
-  // --- sunucu ekranı
-  socket.on('host:auth', (key, cb) => {
-    if (HOST_KEY && key !== HOST_KEY) return cb({ ok: false });
-    socket.join('host');
+  const hostGame = () => socket.data.isHost ? gameOf(socket.data.team) : null;
+  const playerCtx = () => {
+    const game = gameOf(socket.data.team);
+    const p = game && game.players.get(socket.data.playerId);
+    return p ? { game, p } : null;
+  };
+
+  // --- sunucu ekranı (her sınıf kendi ekibini seçer)
+  socket.on('host:teams', cb => cb({ teams: [...games.values()].map(g => ({ team: g.team, name: teamName(g.team), phase: g.phase, players: g.players.size, hosts: io.sockets.adapter.rooms.get('host:' + g.team)?.size || 0 })), needKey: !!HOST_KEY }));
+  socket.on('host:auth', ({ key, team } = {}, cb = () => {}) => {
+    if (HOST_KEY && key !== HOST_KEY) return cb({ ok: false, reason: 'key' });
+    const game = gameOf(team);
+    if (!game) return cb({ ok: false, reason: 'team' });
+    if (socket.data.team) socket.leave('host:' + socket.data.team);
+    socket.join('host:' + game.team);
     socket.data.isHost = true;
-    if (game.phase === 'idle') resetGame();
-    cb({ ok: true, needKey: !!HOST_KEY });
-    socket.emit('state', hostState());
+    socket.data.team = game.team;
+    cb({ ok: true, team: game.team });
+    socket.emit('state', hostState(game));
   });
-  socket.on('host:next', () => socket.data.isHost && next());
+  socket.on('host:next', () => { const g = hostGame(); if (g) next(g); });
   // Oyunu erken bitir: o ana kadarki puanlarla podyuma geç
   socket.on('host:end', () => {
-    if (!socket.data.isHost || ['lobby', 'end', 'idle'].includes(game.phase)) return;
+    const game = hostGame();
+    if (!game || ['lobby', 'end'].includes(game.phase)) return;
     clearTimeout(game.timer);
     if (game.phase === 'getready') game.qIndex -= 1; // henüz sorulmamış soruyu sayma
     game.phase = game.qIndex < 0 ? 'lobby' : 'end'; // hiç soru sorulmadıysa lobiye dön
-    broadcast();
+    broadcast(game);
   });
   socket.on('host:reset', () => {
-    if (!socket.data.isHost) return;
-    try { resetGame(); } catch (e) { socket.emit('host:error', e.message); }
-    io.emit('kicked');
-    broadcast();
+    const game = hostGame();
+    if (!game) return;
+    const old = [...game.players.values()];
+    try { resetGame(game); } catch (e) { return socket.emit('host:error', e.message); }
+    for (const p of old) if (p.socketId) io.to(p.socketId).emit('kicked');
+    broadcast(game);
   });
   socket.on('host:kick', id => {
-    if (!socket.data.isHost) return;
-    const p = game.players.get(id);
+    const game = hostGame();
+    const p = game && game.players.get(id);
     if (!p) return;
     if (p.socketId) io.to(p.socketId).emit('kicked');
     game.players.delete(id);
-    broadcast();
+    broadcast(game);
   });
 
-  // --- oyuncu
-  socket.on('player:checkPin', (pin, cb) => cb({ ok: !!game.pin && String(pin).replace(/\s/g, '') === game.pin && game.phase !== 'idle' }));
+  // --- genel sonuç sayfası
+  socket.on('overall:watch', cb => { socket.join('overall'); (cb || (() => {}))(overall()); });
 
-  socket.on('player:join', ({ pin, name, avatar }, cb) => {
-    pin = String(pin || '').replace(/\s/g, '');
+  // --- oyuncu
+  socket.on('player:teams', cb => cb({ title: quiz.title, teams: [...games.values()].map(g => ({ team: g.team, name: teamName(g.team), open: g.phase === 'lobby' })) }));
+
+  socket.on('player:join', ({ team, name, avatar } = {}, cb = () => {}) => {
+    const game = gameOf(team);
     name = String(name || '').trim().slice(0, 20);
-    if (pin !== game.pin) return cb({ ok: false, error: 'PIN hatalı' });
+    if (!game) return cb({ ok: false, error: 'Ekip seçin' });
     if (!name) return cb({ ok: false, error: 'Ad girin' });
-    if (game.phase !== 'lobby') return cb({ ok: false, error: 'Oyun başladı, katılım kapalı' });
+    if (game.phase !== 'lobby') return cb({ ok: false, error: `${teamName(game.team)} oyunu başladı, katılım kapalı` });
     if ([...game.players.values()].some(p => p.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr')))
-      return cb({ ok: false, error: 'Bu ad alınmış, başka bir ad deneyin' });
+      return cb({ ok: false, error: 'Bu ad bu ekipte alınmış, başka bir ad deneyin' });
     const p = {
       id: newId(), name, avatar: validAvatar(avatar) ? avatar : 'fox:none', score: 0, streak: 0, correctCount: 0,
       answers: [], socketId: socket.id, online: true,
     };
     game.players.set(p.id, p);
     socket.data.playerId = p.id;
-    cb({ ok: true, id: p.id, pin: game.pin });
-    broadcast();
+    socket.data.team = game.team;
+    cb({ ok: true, id: p.id, pin: game.pin, team: game.team });
+    broadcast(game);
   });
 
-  socket.on('player:rejoin', ({ id, pin }, cb) => {
-    const p = game.players.get(id);
+  socket.on('player:rejoin', ({ id, pin, team } = {}, cb = () => {}) => {
+    const game = gameOf(team);
+    const p = game && game.players.get(id);
     if (!p || pin !== game.pin) return cb({ ok: false });
     p.socketId = socket.id;
     p.online = true;
     socket.data.playerId = p.id;
+    socket.data.team = game.team;
     cb({ ok: true });
-    broadcast();
+    broadcast(game);
   });
 
   socket.on('player:avatar', avatar => {
-    const p = game.players.get(socket.data.playerId);
-    if (!p) return;
-    if (!validAvatar(avatar)) return;
-    p.avatar = avatar;
-    broadcast();
+    const c = playerCtx();
+    if (!c || !validAvatar(avatar)) return;
+    c.p.avatar = avatar;
+    broadcast(c.game);
   });
 
-  socket.on('player:answer', ({ qIndex, choice }) => {
-    const p = game.players.get(socket.data.playerId);
-    const q = currentQuestion();
-    if (!p || game.phase !== 'question' || qIndex !== game.qIndex || p.answers[qIndex]) return;
+  socket.on('player:answer', ({ qIndex, choice } = {}) => {
+    const c = playerCtx();
+    if (!c) return;
+    const { game, p } = c;
+    const q = currentQuestion(game);
+    if (game.phase !== 'question' || qIndex !== game.qIndex || p.answers[qIndex]) return;
     if (!(choice >= 0 && choice < q.answers.length)) return;
     const elapsed = Math.min(Date.now() - game.questionStartedAt, q.time * 1000);
     const correct = q.correct.includes(choice);
@@ -360,25 +427,27 @@ io.on('connection', socket => {
     } else p.streak = 0;
     p.score += points;
     p.answers[qIndex] = { choice, correct, points, ms: elapsed };
-    socket.emit('state', playerState(p));
-    io.to('host').emit('state', hostState());
+    socket.emit('state', playerState(game, p));
+    io.to('host:' + game.team).emit('state', hostState(game));
     const all = [...game.players.values()];
-    if (all.every(x => x.answers[qIndex] || !x.online)) endQuestion();
+    if (all.every(x => x.answers[qIndex] || !x.online)) endQuestion(game);
   });
 
   socket.on('disconnect', () => {
-    const p = game.players.get(socket.data.playerId);
-    if (p && p.socketId === socket.id) {
-      p.online = false;
-      p.socketId = null;
-      io.to('host').emit('state', hostState());
+    const c = playerCtx();
+    if (c && c.p.socketId === socket.id) {
+      c.p.online = false;
+      c.p.socketId = null;
+      io.to('host:' + c.game.team).emit('state', hostState(c.game));
     }
   });
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Sunucu ekranı : http://localhost:${PORT}/host`);
-  for (const u of lanUrls()) console.log(`  Telefonlar    : ${u}   (sunucu ekranı: ${u}/host)`);
+  console.log(`\n  ${TEAM_COUNT} ekip hazır`);
+  console.log(`  Sunucu ekranı : http://localhost:${PORT}/host`);
+  console.log(`  Genel sonuç   : http://localhost:${PORT}/sonuclar`);
+  for (const u of lanUrls()) console.log(`  Telefonlar    : ${u}`);
   if (HOST_KEY) console.log('  Sunucu ekranı şifreli (HOST_KEY)');
   console.log('');
 });

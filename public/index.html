@@ -67,6 +67,16 @@
   .medal.m2 { background: linear-gradient(160deg, #e9edf2, #9aa6b2); }
   .medal.m3 { background: linear-gradient(160deg, #f0b27a, #b0682a); }
   .medal.mx { background: linear-gradient(160deg, #8d7bff, #5b3fd1); font-size: 60px; }
+  .team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .team-grid button { border: 0; border-radius: 8px; padding: 22px 8px; font: inherit; font-size: 26px; font-weight: 900; color: #fff; cursor: pointer; box-shadow: 0 -5px 0 rgba(0,0,0,.25) inset; }
+  .team-grid button:active { transform: translateY(2px); }
+  .team-grid button[disabled] { opacity: .4; }
+  .team-grid button small { display: block; font-size: 13px; font-weight: 700; opacity: .9; }
+  .team-grid .t1 { background: #e21b3c; } .team-grid .t2 { background: #1368ce; } .team-grid .t3 { background: #d89e00; } .team-grid .t4 { background: #26890c; }
+  .team-grid .t5 { background: #864cbf; } .team-grid .t6 { background: #0aa3a3; }
+  .team-tag { align-self: center; background: #46178f; color: #fff; border-radius: 999px; padding: 4px 14px; font-weight: 900; font-size: 15px; }
+  .team-pill { background: rgba(0,0,0,.3); border-radius: 999px; padding: 6px 18px; font-weight: 900; font-size: 20px; }
+  .linkbtn { background: none; border: 0; color: #46178f; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
   .wiggle { animation: wiggle 1.2s ease-in-out infinite; }
 </style>
 </head>
@@ -76,12 +86,11 @@
 <section id="s-pin" class="screen">
   <main>
     <div class="logo shadow-text"><span class="mark"><i></i><i></i><i></i><i></i></span>Quiz!</div>
-    <form class="card" id="pin-form">
-      <label for="pin">Oyun PIN'i</label>
-      <input id="pin" inputmode="numeric" autocomplete="off" placeholder="123 456" maxlength="8">
-      <button class="btn" type="submit">Katıl</button>
+    <div class="card" id="team-card">
+      <label>Ekibini seç</label>
+      <div class="team-grid" id="team-grid"></div>
       <div class="error" id="pin-err"></div>
-    </form>
+    </div>
   </main>
 </section>
 
@@ -90,10 +99,12 @@
   <main>
     <div class="logo shadow-text"><span class="mark"><i></i><i></i><i></i><i></i></span>Quiz!</div>
     <form class="card" id="name-form">
+      <div class="team-tag" id="name-team"></div>
       <label for="name">Adın</label>
       <input id="name" autocomplete="off" maxlength="20" placeholder="Adını gir">
       <button class="btn" type="submit">Tamam, başla!</button>
       <div class="error" id="name-err"></div>
+      <button class="linkbtn" type="button" id="change-team">← Ekibi değiştir</button>
     </form>
   </main>
 </section>
@@ -113,6 +124,7 @@
   <main>
     <div class="big-avatar pop" id="lobby-avatar"><span id="lobby-av"></span><button class="edit-btn" id="edit-avatar" aria-label="Karakteri değiştir">✏️</button></div>
     <h1 class="shadow-text" id="lobby-name"></h1>
+    <div class="team-pill" id="lobby-team"></div>
     <h2 class="shadow-text">Katıldın! Adını ekranda görüyor musun?</h2>
     <div class="msg">Oyunun başlaması bekleniyor… <div class="spinner" style="margin:12px auto 0;width:36px;height:36px;border-width:6px"></div></div>
   </main>
@@ -181,6 +193,7 @@
 <footer class="bottombar hidden" id="bottombar">
   <div class="avatar-badge" id="bb-avatar"></div>
   <div class="grow"><div class="name" id="bb-name"></div><span class="score" id="bb-score">0</span></div>
+  <div class="team-pill" id="bb-team" style="font-size:16px;padding:4px 12px"></div>
 </footer>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -189,8 +202,10 @@
 <script>
 const $ = id => document.getElementById(id);
 const socket = io({ transports: ['websocket', 'polling'] });
-let pin = new URLSearchParams(location.search).get('pin') || '';
-let me = JSON.parse(localStorage.getItem('quiz-player') || 'null'); // {id, pin, name, avatar}
+const qs = new URLSearchParams(location.search);
+let team = parseInt(qs.get('ekip') || qs.get('team'), 10) || 0; // QR'dan gelen ekip
+let me = JSON.parse(localStorage.getItem('quiz-player') || 'null'); // {id, pin, team, name, avatar}
+if (me && !me.team) me = null;
 let avatar = Avatars.valid(me?.avatar) ? me.avatar : Avatars.random();
 let avTab = 'c';
 let state = null, timers = [], lastKey = '', chosen = null;
@@ -203,24 +218,31 @@ function show(id) {
 function setMood(m) { document.body.classList.remove('good', 'bad'); if (m) document.body.classList.add(m); }
 function clearTimers() { timers.forEach(clearInterval); timers = []; }
 
-// ---- PIN
-if (pin) $('pin').value = pin;
-$('pin-form').onsubmit = e => {
-  e.preventDefault();
-  const v = $('pin').value.replace(/\s/g, '');
-  socket.emit('player:checkPin', v, r => {
-    if (!r.ok) return $('pin-err').textContent = 'Bu PIN ile açık bir oyun bulunamadı';
-    pin = v; $('pin-err').textContent = ''; show('s-name'); $('name').focus();
+// ---- Ekip seçimi
+let teams = [];
+function loadTeams(cb) {
+  socket.emit('player:teams', r => {
+    teams = r.teams;
+    $('team-grid').innerHTML = teams.map(t => `<button type="button" class="t${(t.team - 1) % 6 + 1}" data-t="${t.team}">${esc(t.name)}${t.open ? '' : '<small>oyun başladı</small>'}</button>`).join('');
+    cb && cb();
   });
-};
+}
+function chooseTeam(t) {
+  team = t;
+  $('pin-err').textContent = '';
+  $('name-team').textContent = 'Ekip ' + t;
+  show('s-name'); $('name').focus();
+}
+$('team-grid').onclick = e => { const b = e.target.closest('button'); if (b) chooseTeam(+b.dataset.t); };
+$('change-team').onclick = () => { team = 0; $('name-err').textContent = ''; loadTeams(); show('s-pin'); };
 
 // ---- Ad
 $('name-form').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim();
-  socket.emit('player:join', { pin, name, avatar }, r => {
+  socket.emit('player:join', { team, name, avatar }, r => {
     if (!r.ok) return $('name-err').textContent = r.error;
-    me = { id: r.id, pin: r.pin, name, avatar };
+    me = { id: r.id, pin: r.pin, team: r.team, name, avatar };
     localStorage.setItem('quiz-player', JSON.stringify(me));
     openAvatar();
   });
@@ -253,20 +275,22 @@ document.querySelector('.av-tabs').onclick = e => { const b = e.target.closest('
 
 // ---- bağlantı / yeniden bağlanma
 socket.on('connect', () => {
-  if (me?.id) socket.emit('player:rejoin', { id: me.id, pin: me.pin }, r => {
-    if (!r.ok) { localStorage.removeItem('quiz-player'); me = null; show('s-pin'); }
+  loadTeams();
+  if (me?.id) socket.emit('player:rejoin', { id: me.id, pin: me.pin, team: me.team }, r => {
+    if (!r.ok) { localStorage.removeItem('quiz-player'); me = null; team ? chooseTeam(team) : show('s-pin'); }
   });
 });
 socket.on('kicked', () => {
   confettiRain.stop();
   localStorage.removeItem('quiz-player'); me = null; state = null; clearTimers(); setMood();
-  show('s-pin'); $('pin').value = ''; $('pin-err').textContent = 'Oyun sona erdi veya yeniden başlatıldı';
+  team = 0; loadTeams(); show('s-pin'); $('pin-err').textContent = 'Oyun sona erdi veya yeniden başlatıldı';
 });
 socket.on('state', s => { state = s; if (!$('s-avatar').classList.contains('hidden') && s.phase === 'lobby') { updateBar(s); return; } render(s); });
 
 function updateBar(s) {
   $('bb-avatar').innerHTML = Avatars.head(s.me.avatar);
   $('bb-name').textContent = s.me.name;
+  $('bb-team').textContent = s.teamName;
   $('bb-score').textContent = s.me.score.toLocaleString('tr-TR');
 }
 
@@ -284,6 +308,7 @@ function render(s) {
     setMood();
     $('lobby-av').innerHTML = Avatars.full(s.me.avatar);
     $('lobby-name').textContent = s.me.name;
+    $('lobby-team').textContent = s.teamName;
     return show('s-lobby');
   }
   if (s.phase === 'starting') {
@@ -345,7 +370,7 @@ function render(s) {
     m.className = 'medal pop ' + (r.rank <= 3 ? 'm' + r.rank : 'mx');
     $('end-text').textContent = r.rank === 1 ? 'Bilgi şampiyonu!' : r.rank <= 3 ? 'Podyumdasın!' : `${r.rank}. oldun`;
     $('end-text').classList.toggle('wiggle', r.rank === 1);
-    $('end-sub').innerHTML = `<b>${r.rank}.</b> sıradasın · <b>${s.me.score.toLocaleString('tr-TR')}</b> puan`;
+    $('end-sub').innerHTML = `${esc(s.teamName)} içinde <b>${r.rank}.</b> sıradasın · <b>${s.me.score.toLocaleString('tr-TR')}</b> puan`;
     if (r.rank <= 3) confettiRain.start(r.rank === 1 ? 5 : 3);
     return show('s-end');
   }
@@ -376,7 +401,7 @@ $('tiles').onclick = e => {
   socket.emit('player:answer', { qIndex: state.qIndex, choice: chosen });
 };
 
-if (!me) show('s-pin');
+if (!me) team ? chooseTeam(team) : show('s-pin');
 </script>
 </body>
 </html>

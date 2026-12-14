@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genel Sonuçlar — Quiz</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100vh; color: #fff; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 22px 28px 60px; display: flex; flex-direction: column; gap: 22px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 40px; font-weight: 900; }
+  header .sub { font-size: 22px; font-weight: 800; opacity: .85; }
+  header .grow { flex: 1; }
+  .tbtn { background: #fff; color: #2b2b38; border-radius: 6px; padding: 10px 16px; font-weight: 800; box-shadow: 0 4px 0 #bbb; }
+  .tbtn.gold { background: #ffd23f; box-shadow: 0 4px 0 #c89b00; font-size: 20px; }
+  .status { display: flex; gap: 10px; flex-wrap: wrap; }
+  .status span { background: rgba(0,0,0,.3); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  .status b { font-weight: 900; }
+
+  h2 { margin: 0; font-size: 28px; font-weight: 900; text-align: center; }
+  .top3 { display: flex; justify-content: center; align-items: flex-end; gap: 22px; }
+  .winner { width: 280px; background: rgba(30,25,70,.6); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; position: relative; }
+  .winner.w1 { order: 2; width: 320px; background: rgba(60,40,10,.55); outline: 4px solid #ffd23f; }
+  .winner.w2 { order: 1; } .winner.w3 { order: 3; }
+  .winner .av-box { width: 120px; height: 200px; } .winner.w1 .av-box { width: 140px; height: 230px; }
+  .winner .av-box .av { width: 100%; height: 100%; }
+  .winner .medal { width: 64px; height: 72px; clip-path: polygon(50% 0, 100% 22%, 100% 70%, 50% 100%, 0 70%, 0 22%); display: grid; place-items: center; font-size: 38px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.25); position: absolute; top: -18px; left: -14px; }
+  .m1 { background: linear-gradient(160deg, #ffe07a, #f2a516); } .m2 { background: linear-gradient(160deg, #c9d1db, #6f7b88); } .m3 { background: linear-gradient(160deg, #ff9a5a, #d4462a); }
+  .winner .nm { font-size: 28px; font-weight: 900; } .winner .tm { font-weight: 800; border-radius: 999px; padding: 2px 12px; }
+  .winner .sc { font-size: 26px; font-weight: 900; }
+  .winner .cover { position: absolute; inset: 0; border-radius: 14px; background: linear-gradient(160deg, #5b3fd1, #2c1873); display: grid; place-items: center; font-size: 110px; font-weight: 900; transition: opacity .6s; }
+  .winner.shown .cover { opacity: 0; pointer-events: none; }
+  .winner.shown { animation: pop .6s cubic-bezier(.2,.9,.3,1.3) both; }
+
+  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .team { background: rgba(0,0,0,.28); border-radius: 12px; overflow: hidden; }
+  .team .th { padding: 10px 14px; font-size: 24px; font-weight: 900; display: flex; justify-content: space-between; align-items: baseline; }
+  .team .th small { font-size: 14px; font-weight: 700; opacity: .9; }
+  .team ol { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .team li, .all .r { display: flex; align-items: center; gap: 10px; background: #fff; color: #2b2b38; border-radius: 6px; padding: 6px 10px; font-weight: 800; }
+  .team li.top { background: #ffd23f; }
+  .team li .e, .all .r .e { width: 34px; height: 36px; flex: none; } .team li .e .av, .all .r .e .av { width: 100%; height: 100%; }
+  .team li .rk { width: 22px; color: #5b3fd1; } .team li .sc { margin-left: auto; }
+  .team li .nm, .all .r .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { padding: 10px 14px 16px; opacity: .75; font-weight: 700; }
+  .c1 { background: #e21b3c; } .c2 { background: #1368ce; } .c3 { background: #d89e00; } .c4 { background: #26890c; } .c5 { background: #864cbf; } .c6 { background: #0aa3a3; }
+
+  details { background: rgba(0,0,0,.25); border-radius: 12px; padding: 10px 14px; }
+  summary { font-size: 22px; font-weight: 900; cursor: pointer; }
+  .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; margin-top: 10px; }
+  .all .r .rk { width: 34px; color: #5b3fd1; } .all .r .tg { font-size: 12px; color: #fff; border-radius: 999px; padding: 1px 8px; flex: none; }
+  .all .r .sc { margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 class="shadow-text" id="title">Quiz</h1>
+      <div class="sub">Tüm ekipler · Genel sonuçlar</div>
+    </div>
+    <div class="grow"></div>
+    <button class="tbtn gold" id="btn-reveal">🏆 Kazananları açıkla</button>
+    <button class="tbtn" id="btn-csv">⬇ Tüm sonuçlar (Excel)</button>
+  </header>
+  <div class="status" id="status"></div>
+
+  <h2 class="shadow-text">Genel ilk 3 · ödül alanlar</h2>
+  <div class="top3" id="top3"></div>
+
+  <h2 class="shadow-text">Ekiplerin ilk 3'ü</h2>
+  <div class="teams" id="teams"></div>
+
+  <details>
+    <summary>Tüm katılımcılar (<span id="all-count">0</span>)</summary>
+    <div class="all" id="all"></div>
+  </details>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/shapes.js"></script>
+<script src="/avatars.js"></script>
+<script src="/music.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const socket = io();
+const fmt = n => n.toLocaleString('tr-TR');
+const col = t => 'c' + ((t - 1) % 6 + 1);
+const PHASE = { lobby: 'bekliyor', starting: 'başlıyor', getready: 'oyunda', question: 'oyunda', reveal: 'oyunda', scoreboard: 'oyunda', end: 'bitti' };
+let revealed = 0, D = null;
+
+function render(d) {
+  D = d;
+  $('title').textContent = d.title;
+  $('status').innerHTML = d.teams.map(t =>
+    `<span class="${col(t.team)}">${esc(t.name)}: <b>${t.players}</b> kişi · ${t.source === 'archive' ? 'önceki oyun' : PHASE[t.phase] + (t.played > 0 && t.phase !== 'lobby' ? ` (${Math.min(t.played, d.total)}/${d.total})` : '')}</span>`).join('');
+
+  const top = d.ranking.slice(0, 3);
+  $('top3').innerHTML = [0, 1, 2].map(i => {
+    const p = top[i];
+    const shown = revealed >= 3 - i; // 3. önce, 1. en son açılır
+    if (!p) return `<div class="winner w${i + 1} shown"><div class="medal m${i + 1}">${i + 1}</div><div class="av-box"></div><div class="nm">—</div></div>`;
+    return `<div class="winner w${i + 1}${shown ? ' shown' : ''}">
+      <div class="medal m${i + 1}">${i + 1}</div>
+      <div class="av-box">${Avatars.full(p.avatar)}</div>
+      <div class="nm">${esc(p.name)}</div>
+      <div class="tm ${col(p.team)}">${esc(p.teamName)}</div>
+      <div class="sc">${fmt(p.score)} puan</div>
+      <div class="cover">?</div>
+    </div>`;
+  }).join('');
+
+  $('teams').innerHTML = d.teams.map(t => {
+    const list = d.ranking.filter(p => p.team === t.team);
+    const rows = list.slice(0, 3).map((p, i) =>
+      `<li class="top"><span class="rk">${i + 1}</span><span class="e">${Avatars.head(p.avatar)}</span><span class="nm">${esc(p.name)}</span><span class="sc">${fmt(p.score)}</span></li>`).join('');
+    return `<div class="team"><div class="th ${col(t.team)}">${esc(t.name)}<small>${list.length} kişi</small></div>${rows ? `<ol>${rows}</ol>` : '<div class="empty">Henüz katılımcı yok</div>'}</div>`;
+  }).join('');
+
+  $('all-count').textContent = d.ranking.length;
+  $('all').innerHTML = d.ranking.map(p =>
+    `<div class="r"><span class="rk">${p.rank}.</span><span class="e">${Avatars.head(p.avatar)}</span><span class="nm">${esc(p.name)}</span><span class="tg ${col(p.team)}">${esc(p.teamName)}</span><span class="sc">${fmt(p.score)}</span></div>`).join('');
+  $('btn-reveal').classList.toggle('hidden', revealed >= 3 || !d.ranking.length);
+}
+
+socket.on('connect', () => socket.emit('overall:watch', render));
+socket.on('overall', render);
+
+// Ödül töreni: 3. → 2. → 1. sırayla açılır
+$('btn-reveal').onclick = () => {
+  try { Music.unlock(); } catch {}
+  revealed = 0;
+  $('btn-reveal').classList.add('hidden');
+  const step = () => {
+    revealed++;
+    render(D);
+    try { Music.sfx(revealed === 3 ? 'fanfare' : 'pling'); } catch {}
+    if (revealed === 3) { confettiRain.start(7); return; }
+    setTimeout(step, 2200);
+  };
+  try { Music.sfx('drum'); } catch {}
+  setTimeout(step, 1500);
+};
+$('btn-csv').onclick = () => {
+  const key = sessionStorage.getItem('host-key');
+  location.href = '/results.csv?team=all' + (key ? '&key=' + encodeURIComponent(key) : '');
+};
+</script>
+</body>
+</html>

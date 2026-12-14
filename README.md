@@ -1,8 +1,11 @@
 # Operatör Quiz — canlı quiz uygulaması
 
 İki ekran var:
-- **Sunucu ekranı** (projeksiyon / büyük ekran): `http://<bilgisayar-ip>:3000/host` — PIN, QR kod, sorular, cevap grafiği, sıralama, podyum.
-- **Oyuncu ekranı** (operatörlerin telefonu): `http://<bilgisayar-ip>:3000` — PIN → ad → karakter seçimi → cevap butonları → Doğru/Yanlış, puan ve sıra.
+- **Sunucu ekranı** (projeksiyon / büyük ekran): `<adres>/host` — her sınıf açılışta kendi ekibini seçer (Ekip 1–4). QR kod, sorular, cevap grafiği, sıralama, podyum.
+- **Oyuncu ekranı** (operatörlerin telefonu): `<adres>/` — ekip butonu → ad → karakter seçimi → cevap butonları → Doğru/Yanlış, puan ve sıra. Projeksiyondaki QR doğrudan o ekibe götürür.
+- **Genel sonuçlar**: `<adres>/sonuclar` — 4 ekibin hepsi tek listede: genel ilk 3 ("Kazananları açıkla" ile 3→2→1 açılır), her ekibin ilk 3'ü, tüm katılımcılar ve tek Excel dosyası.
+
+4 ekip aynı anda, birbirinden bağımsız oynar. Ekip sayısı `TEAMS` ortam değişkeniyle değiştirilebilir (varsayılan 4).
 
 ## Kurulum (5 dakika)
 1. Bilgisayara Node.js kurun (https://nodejs.org, LTS sürümü).
@@ -12,7 +15,7 @@
    npm start
    ```
 3. Terminalde yazan adresi (ör. `http://192.168.1.25:3000/host`) projeksiyondaki tarayıcıda açın.
-4. Operatörler **aynı Wi-Fi ağına** bağlanıp ekrandaki QR kodu okutur veya adresi yazıp PIN'i girer.
+4. Operatörler **aynı Wi-Fi ağına** bağlanıp ekrandaki QR kodu okutur veya adresi yazıp kendi ekibini seçer.
 5. Herkes katılınca **Başlat** (ya da Boşluk tuşu). Her sorudan sonra **Sıralama ▶** → **Sonraki soru ▶**.
 6. Sonunda **Sonuçları indir (Excel)** ile kim hangi soruya ne cevap verdi CSV olarak iner.
 

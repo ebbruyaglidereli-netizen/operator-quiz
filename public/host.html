@@ -105,19 +105,33 @@
   .p1 { order: 2; } .p2 { order: 1; } .p3 { order: 3; }
   .p2 .e, .p2 .who { animation-delay: .4s; } .p3 .e, .p3 .who { animation-delay: .8s; } .p1 .e, .p1 .who { animation-delay: 1.2s; }
 
+  .team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 14px; }
+  .team-grid button { border: 0; border-radius: 8px; padding: 26px 8px; font: inherit; font-size: 30px; font-weight: 900; color: #fff; cursor: pointer; box-shadow: 0 -6px 0 rgba(0,0,0,.25) inset; }
+  .team-grid button small { display: block; font-size: 14px; font-weight: 700; opacity: .9; }
+  .team-grid .t1 { background: #e21b3c; } .team-grid .t2 { background: #1368ce; } .team-grid .t3 { background: #d89e00; } .team-grid .t4 { background: #26890c; }
+  .team-grid .t5 { background: #864cbf; } .team-grid .t6 { background: #0aa3a3; }
+  .team-badge { position: fixed; top: 12px; left: 12px; z-index: 6; background: #46178f; color: #fff; border-radius: 999px; padding: 6px 18px; font-weight: 900; font-size: 22px; box-shadow: 0 3px 0 rgba(0,0,0,.25); cursor: pointer; }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 20; }
 </style>
 </head>
 <body>
 
+<div class="modal hidden" id="teampick">
+  <div class="card" style="width:min(92vw,560px)">
+    <label style="font-size:26px">Bu sınıf hangi ekip?</label>
+    <div class="team-grid" id="host-teams"></div>
+    <a href="/sonuclar" target="_blank" style="color:#46178f;font-weight:700">📊 Tüm ekiplerin genel sonuçları</a>
+  </div>
+</div>
 <div class="modal hidden" id="auth">
   <form class="card" id="auth-form"><label>Sunucu şifresi</label><input id="auth-key" type="password"><button class="btn primary">Giriş</button><div class="error" id="auth-err"></div></form>
 </div>
 
+<div class="team-badge hidden" id="team-badge" title="Ekibi değiştir"></div>
 <!-- LOBİ -->
 <section id="h-lobby" class="screen hidden">
   <div class="join-bar">
-    <div class="join-box"><small>Telefonundan şu adrese gir:</small><div class="url" id="join-url">…</div><small style="margin-top:10px">Oyun PIN'i:</small><div class="pinv" id="pin">——</div></div>
+    <div class="join-box"><small>Telefonundan şu adrese gir:</small><div class="url" id="join-url">…</div><small style="margin-top:10px">Telefonda bu ekibi seç:</small><div class="pinv" id="pin">——</div></div>
     <div class="join-box" style="padding:12px"><img id="qr" alt="QR kod"></div>
   </div>
   <div class="lobby-head"><div class="logo shadow-text"><span class="mark"><i></i><i></i><i></i><i></i></span><span id="lobby-title">Quiz</span></div><div class="count-chip">👥 <span id="pcount">0</span> katılımcı</div></div>
@@ -179,12 +193,34 @@
 const $ = id => document.getElementById(id);
 const socket = io();
 let key = sessionStorage.getItem('host-key') || '';
+let team = parseInt(new URLSearchParams(location.search).get('ekip'), 10) || parseInt(sessionStorage.getItem('host-team'), 10) || 0;
 let S = null, lastKey = '', timers = [];
 
+function pickTeam() {
+  socket.emit('host:teams', r => {
+    $('host-teams').innerHTML = r.teams.map(t => {
+      const info = t.phase === 'lobby' ? `${t.players} katılımcı` : (t.phase === 'end' ? 'bitti' : 'oyunda');
+      return `<button type="button" class="t${(t.team - 1) % 6 + 1}" data-t="${t.team}">${esc(t.name)}<small>${info}${t.hosts ? ' · ekran açık' : ''}</small></button>`;
+    }).join('');
+    $('teampick').classList.remove('hidden');
+  });
+}
+$('host-teams').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  team = +b.dataset.t; sessionStorage.setItem('host-team', team);
+  history.replaceState(null, '', '/host?ekip=' + team);
+  $('teampick').classList.add('hidden'); S = null; lastKey = ''; auth();
+};
+$('team-badge').onclick = () => { if (!S || ['lobby', 'end'].includes(S.phase) || confirm('Oyun sürüyor. Yine de ekip seçimine dönülsün mü? (Bu ekibin oyunu devam eder)')) pickTeam(); };
+
 function auth() {
-  socket.emit('host:auth', key, r => {
+  if (!team) return pickTeam();
+  socket.emit('host:auth', { key, team }, r => {
+    if (!r.ok && r.reason === 'team') { team = 0; return pickTeam(); }
     if (!r.ok) { $('auth').classList.remove('hidden'); if (key) $('auth-err').textContent = 'Şifre hatalı'; return; }
     $('auth').classList.add('hidden'); sessionStorage.setItem('host-key', key);
+    $('team-badge').textContent = 'Ekip ' + r.team; $('team-badge').classList.remove('hidden');
+    document.title = `Ekip ${r.team} · Quiz`;
   });
 }
 $('auth-form').onsubmit = e => { e.preventDefault(); key = $('auth-key').value; auth(); };
@@ -195,7 +231,7 @@ function show(id) { document.querySelectorAll('.screen').forEach(s => s.classLis
 function clearTimers() { timers.forEach(clearInterval); timers = []; }
 
 async function loadInfo() {
-  const r = await (await fetch('/api/info')).json();
+  const r = await (await fetch('/api/info?team=' + team)).json();
   $('join-url').textContent = r.base.replace(/^https?:\/\//, '');
   $('qr').src = r.qr;
 }
@@ -203,6 +239,7 @@ async function loadInfo() {
 const NEXT_LABEL = { lobby: 'Başlat ▶', starting: '', getready: '…', question: 'Süreyi bitir ⏭', reveal: 'Sıralama ▶', scoreboard: 'Sonraki soru ▶', end: '' };
 
 socket.on('state', s => {
+  if (s.team !== team) return;
   const prev = S; const prevPin = S?.pin; S = s;
   sound(prev, s);
   const btn = $('btn-next');
@@ -214,12 +251,12 @@ socket.on('state', s => {
   $('btn-csv').classList.toggle('hidden', s.phase !== 'end');
   $('btn-end').classList.toggle('hidden', ['lobby', 'end'].includes(s.phase));
   const online = s.players.filter(p => p.online).length;
-  $('status').textContent = s.phase === 'lobby' ? '' : `PIN ${s.pin} · ${online}/${s.players.length} çevrimiçi`;
+  $('status').textContent = s.phase === 'lobby' ? '' : `${s.teamName} · ${online}/${s.players.length} çevrimiçi`;
 
   if (s.phase === 'lobby') {
     if (s.pin !== prevPin) loadInfo();
     $('lobby-title').textContent = s.title;
-    $('pin').textContent = s.pin.replace(/(\d{3})(\d{3})/, '$1 $2');
+    $('pin').textContent = s.teamName;
     $('pcount').textContent = s.players.length;
     $('lobby-empty').style.display = s.players.length ? 'none' : 'flex';
     const have = new Set([...$('chips').children].map(c => c.dataset.id));
@@ -395,7 +432,7 @@ let wantMusic = true; try { wantMusic = localStorage.getItem('host-music') !== '
 document.addEventListener('pointerdown', e => { if (wantMusic && !musicOn && e.target.id !== 'btn-music') setMusic(true); }, { once: true });
 $('btn-reset').onclick = () => { if (confirm('Yeni oyun başlatılsın mı? Mevcut katılımcılar ve puanlar silinir.')) socket.emit('host:reset'); };
 $('btn-end').onclick = () => { if (confirm('Oyun şimdi bitirilsin mi? O ana kadarki puanlarla podyum gösterilir.')) socket.emit('host:end'); };
-$('btn-csv').onclick = () => location.href = '/results.csv' + (key ? '?key=' + encodeURIComponent(key) : '');
+$('btn-csv').onclick = () => location.href = '/results.csv?team=' + team + (key ? '&key=' + encodeURIComponent(key) : '');
 $('chips').onclick = e => { const c = e.target.closest('.chip'); if (c && confirm('Bu katılımcı çıkarılsın mı?')) socket.emit('host:kick', c.dataset.id); };
 document.addEventListener('keydown', e => { if (e.code === 'KeyM' && document.activeElement.tagName !== 'INPUT') return setMusic(!musicOn); if ((e.code === 'Space' || e.code === 'Enter') && !$('btn-next').disabled && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); socket.emit('host:next'); } });
 </script>
