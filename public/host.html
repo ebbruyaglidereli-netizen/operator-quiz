@@ -131,6 +131,7 @@
 <div class="controls">
   <button class="btn light" id="btn-music" title="Müzik (M)">🔇 Müziği aç</button>
   <button class="btn light hidden" id="btn-csv">⬇ Sonuçları indir (Excel)</button>
+  <button class="btn light hidden" id="btn-end">■ Oyunu bitir</button>
   <button class="btn light hidden" id="btn-reset">↺ Yeni oyun</button>
   <button class="btn primary" id="btn-next">Başlat ▶</button>
 </div>
@@ -175,6 +176,7 @@ socket.on('state', s => {
   btn.style.opacity = btn.disabled ? .5 : 1;
   $('btn-reset').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase) || (s.phase === 'lobby' && !s.players.length));
   $('btn-csv').classList.toggle('hidden', s.phase !== 'end');
+  $('btn-end').classList.toggle('hidden', ['lobby', 'end'].includes(s.phase));
   const online = s.players.filter(p => p.online).length;
   $('status').textContent = s.phase === 'lobby' ? '' : `PIN ${s.pin} · ${online}/${s.players.length} çevrimiçi`;
 
@@ -274,7 +276,7 @@ socket.on('state', s => {
     $('end-title').textContent = s.title + ' — Kazananlar';
     $('podium').innerHTML = s.ranking.slice(0, 3).map(p => `
       <div class="pod p${p.rank}"><span class="e">${p.avatar}</span><span class="n">${esc(p.name)}</span>
-      <span class="s">${p.score.toLocaleString('tr-TR')} puan · ${p.correctCount}/${s.total} doğru</span><div class="block">${p.rank}</div></div>`).join('');
+      <span class="s">${p.score.toLocaleString('tr-TR')} puan · ${p.correctCount}/${s.played} doğru</span><div class="block">${p.rank}</div></div>`).join('');
     confetti(200);
     return show('h-end');
   }
@@ -307,6 +309,7 @@ $('btn-music').onclick = () => setMusic(!musicOn);
 let wantMusic = true; try { wantMusic = localStorage.getItem('host-music') !== '0'; } catch {}
 document.addEventListener('pointerdown', e => { if (wantMusic && !musicOn && e.target.id !== 'btn-music') setMusic(true); }, { once: true });
 $('btn-reset').onclick = () => { if (confirm('Yeni oyun başlatılsın mı? Mevcut katılımcılar ve puanlar silinir.')) socket.emit('host:reset'); };
+$('btn-end').onclick = () => { if (confirm('Oyun şimdi bitirilsin mi? O ana kadarki puanlarla podyum gösterilir.')) socket.emit('host:end'); };
 $('btn-csv').onclick = () => location.href = '/results.csv' + (key ? '?key=' + encodeURIComponent(key) : '');
 $('chips').onclick = e => { const c = e.target.closest('.chip'); if (c && confirm('Bu katılımcı çıkarılsın mı?')) socket.emit('host:kick', c.dataset.id); };
 document.addEventListener('keydown', e => { if (e.code === 'KeyM' && document.activeElement.tagName !== 'INPUT') return setMusic(!musicOn); if ((e.code === 'Space' || e.code === 'Enter') && !$('btn-next').disabled && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); socket.emit('host:next'); } });

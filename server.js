@@ -162,6 +162,7 @@ function hostState() {
     pin: game.pin,
     title: quiz.title,
     total: quiz.questions.length,
+    played: game.qIndex + 1,
     qIndex: game.qIndex,
     players: [...game.players.values()].map(publicPlayer),
   };
@@ -190,6 +191,7 @@ function playerState(p) {
     title: quiz.title,
     qIndex: game.qIndex,
     total: quiz.questions.length,
+    played: game.qIndex + 1,
     me: { id: p.id, name: p.name, avatar: p.avatar, score: p.score },
   };
   if (game.phase === 'starting') s.countdownMs = Math.max(0, game.countdownEndsAt - Date.now());
@@ -277,6 +279,14 @@ io.on('connection', socket => {
     socket.emit('state', hostState());
   });
   socket.on('host:next', () => socket.data.isHost && next());
+  // Oyunu erken bitir: o ana kadarki puanlarla podyuma geç
+  socket.on('host:end', () => {
+    if (!socket.data.isHost || ['lobby', 'end', 'idle'].includes(game.phase)) return;
+    clearTimeout(game.timer);
+    if (game.phase === 'getready') game.qIndex -= 1; // henüz sorulmamış soruyu sayma
+    game.phase = game.qIndex < 0 ? 'lobby' : 'end'; // hiç soru sorulmadıysa lobiye dön
+    broadcast();
+  });
   socket.on('host:reset', () => {
     if (!socket.data.isHost) return;
     try { resetGame(); } catch (e) { socket.emit('host:error', e.message); }
