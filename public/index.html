@@ -239,6 +239,7 @@ socket.on('connect', () => {
   });
 });
 socket.on('kicked', () => {
+  confettiRain.stop();
   localStorage.removeItem('quiz-player'); me = null; state = null; clearTimers(); setMood();
   show('s-pin'); $('pin').value = ''; $('pin-err').textContent = 'Oyun sona erdi veya yeniden başlatıldı';
 });
@@ -257,7 +258,7 @@ function render(s) {
   const key = s.phase + ':' + s.qIndex + ':' + (s.question ? s.answered : '');
   const same = key === lastKey; lastKey = key;
   if (same) return;
-  clearTimers();
+  clearTimers(); confettiRain.stop();
   const n = s.qIndex + 1;
 
   if (s.phase === 'lobby') {
@@ -326,7 +327,7 @@ function render(s) {
     $('end-text').textContent = r.rank === 1 ? 'Bilgi şampiyonu!' : r.rank <= 3 ? 'Podyumdasın!' : `${r.rank}. oldun`;
     $('end-text').classList.toggle('wiggle', r.rank === 1);
     $('end-sub').innerHTML = `<b>${r.rank}.</b> sıradasın · <b>${s.me.score.toLocaleString('tr-TR')}</b> puan`;
-    if (r.rank <= 3) confetti(r.rank === 1 ? 160 : 90);
+    if (r.rank <= 3) confettiRain.start(r.rank === 1 ? 5 : 3);
     return show('s-end');
   }
 }

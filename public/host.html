@@ -195,6 +195,7 @@ socket.on('state', s => {
       c.innerHTML = `<span class="e">${p.avatar}</span>${esc(p.name)}`;
       c.classList.toggle('off', !p.online);
     });
+    confettiRain.stop();
     lastKey = 'lobby'; return show('h-lobby');
   }
 
@@ -203,7 +204,7 @@ socket.on('state', s => {
     if (s.phase === 'question') $('q-answered').textContent = s.answeredCount;
     return;
   }
-  lastKey = k; clearTimers();
+  lastKey = k; clearTimers(); if (s.phase !== 'end') confettiRain.stop();
 
   if (s.phase === 'starting') {
     $('st-title').textContent = s.title;
@@ -277,7 +278,7 @@ socket.on('state', s => {
     $('podium').innerHTML = s.ranking.slice(0, 3).map(p => `
       <div class="pod p${p.rank}"><span class="e">${p.avatar}</span><span class="n">${esc(p.name)}</span>
       <span class="s">${p.score.toLocaleString('tr-TR')} puan</span><div class="block">${p.rank}</div></div>`).join('');
-    confetti(200);
+    confettiRain.start(9);
     return show('h-end');
   }
 });

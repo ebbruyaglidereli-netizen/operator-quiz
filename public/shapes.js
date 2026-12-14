@@ -23,3 +23,32 @@ window.confetti = function (n = 120) {
   setTimeout(() => box.remove(), 7000);
 };
 window.esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Durmayan konfeti yağmuru (podyum): rate = her 120 ms'de düşen parça sayısı
+window.confettiRain = (function () {
+  let timer = null, box = null;
+  const colors = ['#ef4f5b', '#2f80ed', '#f2a516', '#14a37f', '#ffffff', '#b47cff', '#ffd65a'];
+  function piece(i) {
+    const c = document.createElement('i');
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[(Math.random() * colors.length) | 0];
+    c.style.width = 7 + Math.random() * 7 + 'px';
+    c.style.height = 10 + Math.random() * 10 + 'px';
+    if (Math.random() < 0.3) c.style.borderRadius = '50%';
+    c.style.animationDuration = 2.8 + Math.random() * 2.8 + 's';
+    c.style.animationDelay = (i || 0) + 's';
+    c.addEventListener('animationend', () => c.remove());
+    box.appendChild(c);
+  }
+  return {
+    start(rate = 5) {
+      this.stop();
+      box = document.createElement('div');
+      box.className = 'confetti';
+      document.body.appendChild(box);
+      for (let i = 0; i < rate * 30; i++) piece(Math.random() * 1.2); // ilk büyük patlama
+      timer = setInterval(() => { if (document.hidden) return; for (let i = 0; i < rate; i++) piece(Math.random() * 0.12); }, 120);
+    },
+    stop() { clearInterval(timer); timer = null; if (box) box.remove(); box = null; },
+  };
+})();
