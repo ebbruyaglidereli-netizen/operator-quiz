@@ -131,7 +131,15 @@ window.Music = (function () {
     if (name === 'tock') tone(N(96), t, 0.1, 'square', 0.14);
     if (name === 'gong') { [60, 64, 67, 72].forEach((n, i) => tone(N(n), t + i * 0.06, 1.2, 'triangle', 0.15)); noise(t, 0.3, 0.1, 2000); }
     if (name === 'join') tone(N(88), t, 0.15, 'sine', 0.15);
-    if (name === 'drum') { for (let i = 0; i < 14; i++) noise(t + i * 0.05, 0.05, 0.03 + i * 0.006, 1500); kick(t + 0.75); }
+    if (name === 'drum') {
+      // hızlanarak yükselen trampet, sonunda zil + "ta-da"
+      let d = 0, gap = 0.09;
+      while (d < 1.7) { noise(t + d, 0.06, 0.025 + d * 0.06, 1200); d += gap; gap = Math.max(0.035, gap * 0.94); }
+      const hit = t + 1.75;
+      kick(hit); noise(hit, 1.6, 0.18, 5000); noise(hit, 0.25, 0.2, 1500);
+      [60, 64, 67, 72].forEach(n => tone(N(n), hit, 0.9, 'square', 0.06));
+      [[72, 0.25], [76, 0.37], [79, 0.49]].forEach(([n, dl]) => tone(N(n), hit + dl, dl === 0.49 ? 0.8 : 0.15, 'square', 0.07));
+    }
     if (name === 'fanfare') {
       [[67, 0], [72, .15], [76, .3], [79, .45], [76, .75], [79, .9]].forEach(([n, d]) => tone(N(n), t + d, d === .9 ? 1.4 : 0.3, 'square', 0.08));
       [[48, 52, 55], [53, 57, 60], [55, 59, 62], [60, 64, 67]].forEach((c, i) => c.forEach(n => tone(N(n), t + i * 0.45, 0.5, 'triangle', 0.07)));
