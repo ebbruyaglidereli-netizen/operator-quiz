@@ -112,6 +112,17 @@
       "time": 20
     },
     {
+      "text": "Kontrol formlarının güncel revizyonundan kim sorumludur?",
+      "answers": [
+        "Ekin Yılmazer - Ceren Konuşkan",
+        "Takım Lideri",
+        "Oğuz Kağan Yılmaz - İrem Dilmen",
+        "Ceren Ergün - İlke Özgür"
+      ],
+      "correct": 3,
+      "time": 20
+    },
+    {
       "text": "Aşağıdaki sektörlerden hangisi Festo'nun faaliyet gösterdiği sektörler arasında yer almaz?",
       "answers": [
         "Gıda ve Ambalaj",
