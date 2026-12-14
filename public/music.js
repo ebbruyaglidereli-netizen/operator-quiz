@@ -124,9 +124,18 @@ window.Music = (function () {
     return true;
   }
 
-  function sfx(name) {
+  function sfx(name, arg) {
     init();
     const t = ctx.currentTime + 0.02;
+    if (name === 'blip') tone(600 + (arg || 0) * 900, t, 0.06, 'square', 0.07); // sayaç artışı, giderek tizleşir
+    if (name === 'swoosh') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(250, t); o.frequency.exponentialRampToValueAtTime(1100, t + 0.35);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 0.5);
+      noise(t, 0.4, 0.06, 2500);
+    }
+    if (name === 'pling') { tone(N(84), t, 0.5, 'triangle', 0.14); tone(N(91), t + 0.08, 0.6, 'triangle', 0.12); }
     if (name === 'count') { tone(N(76), t, 0.35, 'square', 0.12); tone(N(64), t, 0.35, 'triangle', 0.12); kick(t); }
     if (name === 'go') { [72, 76, 79, 84].forEach(n => tone(N(n), t, 0.9, 'square', 0.07)); kick(t); noise(t, 1.2, 0.15, 5000); }
     if (name === 'tick') tone(N(84), t, 0.08, 'square', 0.12);

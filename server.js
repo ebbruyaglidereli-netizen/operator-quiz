@@ -180,7 +180,10 @@ function hostState() {
       [...game.players.values()].filter(p => p.answers[game.qIndex]?.choice === i).length);
   }
   if (['scoreboard', 'end'].includes(game.phase)) {
-    base.ranking = ranking().map(p => ({ ...publicPlayer(p), rank: p.rank, correctCount: p.correctCount }));
+    base.ranking = ranking().map(p => {
+      const points = p.answers[game.qIndex]?.points || 0;
+      return { ...publicPlayer(p), rank: p.rank, correctCount: p.correctCount, points, prevScore: p.score - points };
+    });
   }
   return base;
 }

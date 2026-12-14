@@ -56,7 +56,12 @@
   .gr-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; }
 
   /* skor tablosu */
-  .board { width: min(90vw, 900px); margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .board { width: min(90vw, 900px); margin: 0 auto; position: relative; }
+  .board .row { position: absolute; left: 0; right: 0; height: 52px; transition: top .9s cubic-bezier(.5,0,.2,1), background .4s; }
+  .board .row.up { z-index: 2; box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+  .row .gain { font-size: 18px; font-weight: 900; color: #fff; background: #14a37f; border-radius: 6px; padding: 2px 8px; margin-left: 12px; opacity: 0; transition: opacity .3s; }
+  .row .gain.show { opacity: 1; }
+  .row .sc { min-width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
   .row { display: flex; align-items: center; gap: 14px; background: #fff; color: #222; border-radius: 10px; padding: 5px 20px; font-size: 24px; font-weight: 800; animation: rise .5s both; box-shadow: 0 3px 0 rgba(0,0,0,.15); }
   .row .rk { width: 36px; color: #5b3fd1; } .row .e { width: 40px; height: 42px; } .row .e .av { width: 100%; height: 100%; } .row .sc { margin-left: auto; }
   .row.top { background: #ffd65a; } .row.top .rk { color: #8a5a00; }
@@ -300,9 +305,9 @@ socket.on('state', s => {
     return show('h-question');
   }
   if (s.phase === 'scoreboard') {
-    $('board').innerHTML = s.ranking.slice(0, 10).map((p, i) =>
-      `<div class="row${p.rank <= 3 ? ' top' : ''}" style="animation-delay:${i * .08}s"><span class="rk">${p.rank}</span><span class="e">${Avatars.head(p.avatar)}</span>${esc(p.name)}<span class="sc">${p.score.toLocaleString('tr-TR')}</span></div>`).join('');
-    return show('h-scoreboard');
+    show('h-scoreboard');
+    animateScoreboard(s.ranking.slice(0, 10));
+    return;
   }
   if (s.phase === 'end') {
     $('end-title').textContent = s.title;
@@ -320,6 +325,51 @@ socket.on('state', s => {
 
 $('btn-next').onclick = () => socket.emit('host:next');
 
+// ---- sıralama animasyonu: eski sıra -> puanlar sayarak artar -> yeni sıraya kayar
+function animateScoreboard(list) {
+  const ROW = 60, fmt = n => n.toLocaleString('tr-TR');
+  const prevOrder = [...list].sort((a, b) => b.prevScore - a.prevScore || a.name.localeCompare(b.name, 'tr'));
+  const prevIdx = new Map(prevOrder.map((p, i) => [p.id, i]));
+  const board = $('board');
+  board.style.height = list.length * ROW + 'px';
+  board.innerHTML = list.map(p => {
+    const i = prevIdx.get(p.id);
+    return `<div class="row${i < 3 ? ' top' : ''}" data-id="${esc(p.id)}" style="top:${i * ROW}px;animation-delay:${i * .06}s">
+      <span class="rk">${i + 1}</span><span class="e">${Avatars.head(p.avatar)}</span>${esc(p.name)}
+      ${p.points ? `<span class="gain">+${fmt(p.points)}</span>` : ''}<span class="sc">${fmt(p.prevScore)}</span></div>`;
+  }).join('');
+  const rows = new Map([...board.children].map(r => [r.dataset.id, r]));
+  const anyGain = list.some(p => p.points);
+  // 1) +puan rozetleri
+  timers.push(setTimeout(() => board.querySelectorAll('.gain').forEach(g => g.classList.add('show')), 700));
+  // 2) puanlar sayarak artsın
+  const COUNT_MS = 1600, start = Date.now() + 1000;
+  let lastBlip = 0, done = false;
+  const tick = () => {
+    const t = Math.min(1, Math.max(0, (Date.now() - start) / COUNT_MS));
+    const e = 1 - Math.pow(1 - t, 3);
+    list.forEach(p => { rows.get(p.id).querySelector('.sc').textContent = fmt(Math.round(p.prevScore + p.points * e)); });
+    if (t > 0 && t < 1 && anyGain && musicOn && Date.now() - lastBlip > 65) { Music.sfx('blip', t); lastBlip = Date.now(); }
+    if (t >= 1 && !done) { done = true; reorder(); }
+  };
+  timers.push(setInterval(tick, 30));
+  // 3) yeni sıraya kaydır
+  function reorder() {
+    const moved = list.some(p => prevIdx.get(p.id) !== p.rank - 1);
+    timers.push(setTimeout(() => {
+      list.forEach(p => {
+        const r = rows.get(p.id), from = prevIdx.get(p.id), to = p.rank - 1;
+        r.classList.toggle('up', to < from);
+        r.style.top = to * ROW + 'px';
+        r.querySelector('.rk').textContent = p.rank;
+        r.classList.toggle('top', p.rank <= 3);
+      });
+      if (musicOn) Music.sfx(moved ? 'swoosh' : 'pling');
+      timers.push(setTimeout(() => { board.querySelectorAll('.gain').forEach(g => g.classList.remove('show')); board.querySelectorAll('.row.up').forEach(r => r.classList.remove('up')); if (moved && musicOn) Music.sfx('pling'); }, 1000));
+    }, 450));
+  }
+}
+
 // ---- müzik
 let musicOn = false;
 const musicFor = s => s.phase === 'lobby' ? 'lobby' : (s.phase === 'getready' || s.phase === 'question') ? Music.questionSong(s.qIndex) : null;
@@ -329,7 +379,6 @@ function sound(prev, s) {
   if (prev?.phase === s.phase && prev?.qIndex === s.qIndex) return;
   const track = musicFor(s); if (track) Music.play(track); else Music.stop();
   if (s.phase === 'reveal') Music.sfx('gong');
-  if (s.phase === 'scoreboard') Music.sfx('drum');
   if (s.phase === 'end') { Music.play('end').then(() => {}); Music.sfx('fanfare'); }
 }
 function setMusic(on) {
