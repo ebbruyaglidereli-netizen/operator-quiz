@@ -122,6 +122,7 @@
 
 <div class="status" id="status"></div>
 <div class="controls">
+  <button class="btn light" id="btn-music" title="Müzik (M)">🔇 Müziği aç</button>
   <button class="btn light hidden" id="btn-csv">⬇ Sonuçları indir (Excel)</button>
   <button class="btn light hidden" id="btn-reset">↺ Yeni oyun</button>
   <button class="btn primary" id="btn-next">Başlat ▶</button>
@@ -129,6 +130,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/shapes.js"></script>
+<script src="/music.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const socket = io();
@@ -157,7 +159,8 @@ async function loadInfo() {
 const NEXT_LABEL = { lobby: 'Başlat ▶', getready: '…', question: 'Süreyi bitir ⏭', reveal: 'Sıralama ▶', scoreboard: 'Sonraki soru ▶', end: '' };
 
 socket.on('state', s => {
-  const prevPin = S?.pin; S = s;
+  const prev = S; const prevPin = S?.pin; S = s;
+  sound(prev, s);
   const btn = $('btn-next');
   btn.textContent = s.phase === 'reveal' && s.qIndex === s.total - 1 ? 'Kazananlar 🏆' : NEXT_LABEL[s.phase];
   btn.classList.toggle('hidden', !NEXT_LABEL[s.phase]);
@@ -213,7 +216,14 @@ socket.on('state', s => {
       $('q-timer').style.visibility = 'visible';
       $('q-middle').innerHTML = q.image ? `<img class="qimg" src="${esc(q.image)}">` : '';
       const end = Date.now() + s.remaining;
-      const tick = () => $('q-timer').textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      let lastSec = null;
+      const tick = () => {
+        const sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        $('q-timer').textContent = sec;
+        if (sec !== lastSec && sec > 0 && sec <= 5 && musicOn) Music.sfx(sec === 1 ? 'tock' : 'tick');
+        $('q-timer').style.background = sec <= 5 ? '#e0414f' : '';
+        lastSec = sec;
+      };
       tick(); timers.push(setInterval(tick, 250));
     } else {
       $('q-timer').style.visibility = 'hidden';
@@ -244,10 +254,35 @@ socket.on('state', s => {
 });
 
 $('btn-next').onclick = () => socket.emit('host:next');
+
+// ---- müzik
+let musicOn = false;
+const MUSIC_FOR = { lobby: 'lobby', getready: 'question', question: 'question' };
+function sound(prev, s) {
+  if (!musicOn) return;
+  if (s.phase === 'lobby' && prev?.phase === 'lobby' && s.players.length > prev.players.length) Music.sfx('join');
+  if (prev?.phase === s.phase && prev?.qIndex === s.qIndex) return;
+  if (MUSIC_FOR[s.phase]) Music.play(MUSIC_FOR[s.phase]); else Music.stop();
+  if (s.phase === 'reveal') Music.sfx('gong');
+  if (s.phase === 'scoreboard') Music.sfx('drum');
+  if (s.phase === 'end') { Music.play('end').then(() => {}); Music.sfx('fanfare'); }
+}
+function setMusic(on) {
+  musicOn = on;
+  $('btn-music').textContent = on ? '🔊 Müzik' : '🔇 Müziği aç';
+  Music.setMuted(!on);
+  if (on) { Music.unlock(); if (S && MUSIC_FOR[S.phase]) Music.play(MUSIC_FOR[S.phase]); }
+  else Music.stop();
+  try { localStorage.setItem('host-music', on ? '1' : '0'); } catch {}
+}
+$('btn-music').onclick = () => setMusic(!musicOn);
+// tarayıcılar sesi ancak bir tıklamadan sonra açar: müzik açık bırakıldıysa ilk tıklamada başlat
+let wantMusic = true; try { wantMusic = localStorage.getItem('host-music') !== '0'; } catch {}
+document.addEventListener('pointerdown', e => { if (wantMusic && !musicOn && e.target.id !== 'btn-music') setMusic(true); }, { once: true });
 $('btn-reset').onclick = () => { if (confirm('Yeni oyun başlatılsın mı? Mevcut katılımcılar ve puanlar silinir.')) socket.emit('host:reset'); };
 $('btn-csv').onclick = () => location.href = '/results.csv' + (key ? '?key=' + encodeURIComponent(key) : '');
 $('chips').onclick = e => { const c = e.target.closest('.chip'); if (c && confirm('Bu katılımcı çıkarılsın mı?')) socket.emit('host:kick', c.dataset.id); };
-document.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && !$('btn-next').disabled && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); socket.emit('host:next'); } });
+document.addEventListener('keydown', e => { if (e.code === 'KeyM' && document.activeElement.tagName !== 'INPUT') return setMusic(!musicOn); if ((e.code === 'Space' || e.code === 'Enter') && !$('btn-next').disabled && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); socket.emit('host:next'); } });
 </script>
 </body>
 </html>

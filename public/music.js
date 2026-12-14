@@ -1,0 +1,134 @@
+// Uygulamaya özel arka plan müziği (Web Audio ile üretilir, dosya gerekmez).
+// İsterseniz public/music/ klasörüne lobby.mp3, question.mp3, end.mp3 koyun; varsa onlar çalar.
+window.Music = (function () {
+  let ctx = null, master = null, timer = null, mode = null, step = 0, nextTime = 0, muted = false, files = {};
+  const N = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI -> Hz
+
+  const SONGS = {
+    // C - Am - F - G, rahat ve neşeli
+    lobby: {
+      bpm: 112,
+      chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]],
+      bass: [36, 33, 29, 31],
+      melody: [72, 76, 79, 76, 74, 72, 74, 76, 69, 72, 76, 72, 71, 72, 74, 71,
+               72, 76, 79, 81, 79, 76, 74, 72, 77, 76, 74, 72, 74, 71, 67, -1],
+      hat: true,
+    },
+    // Am - F - C - G, daha hızlı ve gerilimli
+    question: {
+      bpm: 138,
+      chords: [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]],
+      bass: [33, 29, 36, 31],
+      melody: [69, 72, 76, 72, 69, 72, 76, 72, 65, 69, 72, 69, 65, 69, 72, 69,
+               67, 72, 76, 72, 67, 72, 76, 72, 67, 71, 74, 71, 67, 71, 74, 79],
+      hat: true, tense: true,
+    },
+  };
+
+  function init() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.55;
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(comp).connect(ctx.destination);
+  }
+
+  function tone(freq, t, dur, type = 'triangle', vol = 0.2, attack = 0.01) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function noise(t, dur, vol, hp = 7000) {
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'highpass'; f.frequency.value = hp;
+    s.buffer = buf;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(master);
+    s.start(t);
+  }
+
+  function kick(t) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+    g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.25);
+  }
+
+  function schedule() {
+    const song = SONGS[mode];
+    if (!song) return;
+    const s16 = 60 / song.bpm / 4; // 16'lık nota süresi
+    while (nextTime < ctx.currentTime + 0.15) {
+      const t = nextTime, bar = Math.floor(step / 16) % 4, pos = step % 16;
+      if (pos % 4 === 0) kick(t);
+      if (song.hat && pos % 2 === 1) noise(t, 0.04, 0.05);
+      if (song.tense && pos % 4 === 2) noise(t, 0.08, 0.04, 3000);
+      if (pos % 4 === 0) tone(N(song.bass[bar]), t, s16 * 3.5, 'sawtooth', 0.08, 0.005);
+      if (pos === 0 || pos === 8) song.chords[bar].forEach(n => tone(N(n), t, s16 * 7, 'triangle', 0.05, 0.03));
+      if (pos % 2 === 0) { const m = song.melody[(step / 2) % song.melody.length]; if (m > 0) tone(N(m), t, s16 * 1.8, 'square', 0.035); }
+      nextTime += s16; step++;
+    }
+  }
+
+  function stop() {
+    clearInterval(timer); timer = null; mode = null;
+    Object.values(files).forEach(a => { a.pause(); a.currentTime = 0; });
+  }
+
+  async function play(name) {
+    if (mode === name) return;
+    stop();
+    init();
+    if (ctx.state === 'suspended') ctx.resume();
+    mode = name;
+    if (await tryFile(name)) return;
+    step = 0; nextTime = ctx.currentTime + 0.05;
+    timer = setInterval(schedule, 40);
+  }
+
+  // public/music/<ad>.mp3 varsa onu döngüde çal
+  const fileOk = {};
+  async function tryFile(name) {
+    if (fileOk[name] === undefined) {
+      try { fileOk[name] = (await fetch(`music/${name}.mp3`, { method: 'HEAD' })).ok; } catch { fileOk[name] = false; }
+    }
+    if (!fileOk[name] || mode !== name) return false;
+    files[name] = files[name] || Object.assign(new Audio(`music/${name}.mp3`), { loop: name !== 'end' });
+    files[name].muted = muted;
+    files[name].play().catch(() => {});
+    return true;
+  }
+
+  function sfx(name) {
+    init();
+    const t = ctx.currentTime + 0.02;
+    if (name === 'tick') tone(N(84), t, 0.08, 'square', 0.12);
+    if (name === 'tock') tone(N(96), t, 0.1, 'square', 0.14);
+    if (name === 'gong') { [60, 64, 67, 72].forEach((n, i) => tone(N(n), t + i * 0.06, 1.2, 'triangle', 0.15)); noise(t, 0.3, 0.1, 2000); }
+    if (name === 'join') tone(N(88), t, 0.15, 'sine', 0.15);
+    if (name === 'drum') { for (let i = 0; i < 14; i++) noise(t + i * 0.05, 0.05, 0.03 + i * 0.006, 1500); kick(t + 0.75); }
+    if (name === 'fanfare') {
+      [[67, 0], [72, .15], [76, .3], [79, .45], [76, .75], [79, .9]].forEach(([n, d]) => tone(N(n), t + d, d === .9 ? 1.4 : 0.3, 'square', 0.08));
+      [[48, 52, 55], [53, 57, 60], [55, 59, 62], [60, 64, 67]].forEach((c, i) => c.forEach(n => tone(N(n), t + i * 0.45, 0.5, 'triangle', 0.07)));
+      for (let i = 0; i < 4; i++) kick(t + i * 0.45);
+    }
+  }
+
+  function setMuted(m) {
+    muted = m;
+    if (master) master.gain.value = m ? 0 : 0.55;
+    Object.values(files).forEach(a => a.muted = m);
+  }
+
+  return { play, stop, sfx, setMuted, get muted() { return muted; }, unlock: () => { init(); ctx.resume(); } };
+})();

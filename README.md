@@ -43,3 +43,7 @@ Doğru cevap: hızına göre 500–1000 puan. Üst üste doğrularda seri bonusu
 - Telefon kilitlenir/sayfa yenilenirse oyuncu kaldığı yerden otomatik devam eder.
 - Lobide bir ismin üstüne tıklayarak o katılımcıyı çıkarabilirsiniz.
 - Sunucu ekranını şifrelemek için: `HOST_KEY=gizli npm start` (Windows PowerShell: `$env:HOST_KEY="gizli"; npm start`).
+
+## Müzik
+Projeksiyon ekranında arka plan müziği çalar: lobi, soru (son 5 saniyede tik-tak), cevap gongu, sıralama davulu, podyum fanfarı. Tarayıcılar sesi ancak bir tıklamadan sonra açar, bu yüzden sunucu ekranında herhangi bir yere bir kez tıklayın. Sağ alttaki **🔊 Müzik** butonu ya da **M** tuşu müziği açıp kapatır.
+Kendi (telifsiz) müziğinizi kullanmak isterseniz `public/music/` klasörüne `lobby.mp3`, `question.mp3`, `end.mp3` koyun; varsa onlar çalar.
