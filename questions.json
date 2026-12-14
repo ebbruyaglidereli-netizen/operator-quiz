@@ -68,6 +68,17 @@
       "time": 20
     },
     {
+      "text": "8D problem çözme yönteminde, bir hatanın oluşum nedeni ile müşteriye ulaşmasına neden olan kontrol eksikliği hangi aşamada ayrı ayrı araştırılır?",
+      "answers": [
+        "D4 – Kök nedenleri belirleme",
+        "D7 – Hatanın tekrarını önleme",
+        "D3 – Acil sınırlama önlemleri",
+        "D5 – Kalıcı aksiyonu seçme"
+      ],
+      "correct": 0,
+      "time": 20
+    },
+    {
       "text": "Aşağıdakilerden hangisi Festo'nun 6 Mavi Kalite Kuralından biri değildir?",
       "answers": [
         "Hedeflerimi ve KPI'larımı biliyorum.",
