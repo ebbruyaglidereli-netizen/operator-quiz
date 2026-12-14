@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d2ef"/><stop offset="1" stop-color="#c3b6e6"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d77c2"/><stop offset="1" stop-color="#6a55a6"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ff"/><stop offset="1" stop-color="#eef7ff"/></linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f8fb"/><stop offset="1" stop-color="#dfe3ec"/></linearGradient>
+  </defs>
+  <!-- duvar ve tavan -->
+  <rect width="1600" height="900" fill="url(#wall)"/>
+  <rect width="1600" height="70" fill="#b4a6dc"/>
+  <rect y="70" width="1600" height="10" fill="#9d8cd0"/>
+  <!-- zemin -->
+  <rect y="690" width="1600" height="210" fill="url(#floor)"/>
+  <rect y="682" width="1600" height="12" fill="#7d68b8"/>
+  <!-- pencere (sol) -->
+  <rect x="70" y="190" width="250" height="330" rx="6" fill="#7b6aa8"/>
+  <rect x="84" y="204" width="222" height="302" fill="url(#sky)"/>
+  <rect x="190" y="204" width="10" height="302" fill="#7b6aa8"/>
+  <rect x="84" y="350" width="222" height="10" fill="#7b6aa8"/>
+  <ellipse cx="140" cy="260" rx="40" ry="14" fill="#fff" opacity=".9"/>
+  <ellipse cx="250" cy="300" rx="34" ry="11" fill="#fff" opacity=".8"/>
+  <rect x="60" y="518" width="270" height="14" rx="4" fill="#6d5b9c"/>
+  <!-- saksı -->
+  <rect x="250" y="470" width="44" height="48" rx="6" fill="#c8644b"/>
+  <circle cx="262" cy="452" r="22" fill="#4f9b63"/><circle cx="284" cy="446" r="20" fill="#5fae72"/><circle cx="272" cy="430" r="18" fill="#4f9b63"/>
+  <!-- tahta (orta) -->
+  <rect x="470" y="170" width="660" height="400" rx="10" fill="#4b4a72"/>
+  <rect x="488" y="188" width="624" height="364" rx="4" fill="url(#board)"/>
+  <rect x="460" y="566" width="680" height="16" rx="5" fill="#5c5a86"/>
+  <rect x="560" y="556" width="40" height="10" rx="3" fill="#ef4f5b"/><rect x="612" y="556" width="40" height="10" rx="3" fill="#2f80ed"/>
+  <!-- tahtadaki silik yazılar -->
+  <g stroke="#b9bfd3" stroke-width="10" stroke-linecap="round" opacity=".7">
+    <line x1="540" y1="250" x2="760" y2="250"/><line x1="540" y1="290" x2="700" y2="290"/>
+    <line x1="540" y1="330" x2="740" y2="330"/>
+    <circle cx="930" cy="320" r="70" fill="none"/><line x1="880" y1="270" x2="980" y2="370"/>
+  </g>
+  <!-- saat -->
+  <circle cx="800" cy="118" r="30" fill="#fff" stroke="#4b4a72" stroke-width="7"/>
+  <line x1="800" y1="118" x2="800" y2="98" stroke="#4b4a72" stroke-width="5" stroke-linecap="round"/>
+  <line x1="800" y1="118" x2="815" y2="126" stroke="#4b4a72" stroke-width="5" stroke-linecap="round"/>
+  <!-- raf ve kitaplar (sağ) -->
+  <rect x="1250" y="300" width="260" height="14" rx="3" fill="#7b6aa8"/>
+  <rect x="1262" y="232" width="24" height="68" fill="#ef4f5b"/><rect x="1290" y="244" width="20" height="56" fill="#2f80ed"/>
+  <rect x="1314" y="226" width="26" height="74" fill="#f2a516"/><rect x="1344" y="240" width="20" height="60" fill="#14a37f"/>
+  <rect x="1380" y="262" width="80" height="38" rx="4" fill="#b47cff"/>
+  <rect x="1250" y="420" width="260" height="14" rx="3" fill="#7b6aa8"/>
+  <circle cx="1300" cy="396" r="24" fill="#2f80ed"/><rect x="1340" y="360" width="30" height="60" fill="#f2a516"/><rect x="1376" y="372" width="22" height="48" fill="#ef4f5b"/>
+  <!-- bayrak süsleri -->
+  <path d="M0 120 Q 230 200 460 120" fill="none" stroke="#6d5b9c" stroke-width="4"/>
+  <path d="M1140 120 Q 1370 200 1600 120" fill="none" stroke="#6d5b9c" stroke-width="4"/>
+  <g>
+    <path d="M30 132 l40 9 -26 46z" fill="#ef4f5b"/><path d="M100 150 l42 6 -24 48z" fill="#2f80ed"/>
+    <path d="M175 162 l42 2 -20 50z" fill="#f2a516"/><path d="M250 164 l42 -2 -18 50z" fill="#14a37f"/>
+    <path d="M325 156 l40 -7 -14 48z" fill="#b47cff"/><path d="M395 140 l38 -10 -10 48z" fill="#ef4f5b"/>
+    <path d="M1170 132 l40 9 -26 46z" fill="#2f80ed"/><path d="M1240 150 l42 6 -24 48z" fill="#f2a516"/>
+    <path d="M1315 162 l42 2 -20 50z" fill="#14a37f"/><path d="M1390 164 l42 -2 -18 50z" fill="#ef4f5b"/>
+    <path d="M1465 156 l40 -7 -14 48z" fill="#b47cff"/><path d="M1535 140 l38 -10 -10 48z" fill="#2f80ed"/>
+  </g>
+  <!-- ön plandaki sıralar -->
+  <g fill="#5a4796">
+    <rect x="60" y="760" width="420" height="40" rx="10"/><rect x="90" y="800" width="20" height="100"/><rect x="430" y="800" width="20" height="100"/>
+    <rect x="1120" y="760" width="420" height="40" rx="10"/><rect x="1150" y="800" width="20" height="100"/><rect x="1490" y="800" width="20" height="100"/>
+  </g>
+  <rect x="560" y="740" width="480" height="36" rx="10" fill="#6a56a8"/>
+  <rect x="190" y="726" width="60" height="34" rx="4" fill="#ef4f5b"/>
+  <circle cx="1330" cy="740" r="22" fill="#e0414f"/><rect x="1326" y="712" width="6" height="12" fill="#6a4a2a"/>
+</svg>

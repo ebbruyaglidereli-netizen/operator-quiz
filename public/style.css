@@ -23,8 +23,18 @@ body {
   overflow-x: hidden;
   transition: background .4s;
 }
-body.good { background: linear-gradient(160deg, #0d6b46, #1bb46e); }
-body.bad  { background: linear-gradient(160deg, #7a1625, #d8394a); }
+/* bulanık sınıf arka planı + renkli perde */
+body::before {
+  content: ''; position: fixed; inset: -40px; z-index: -2; pointer-events: none;
+  background: url(bg-classroom.svg) center / cover no-repeat; filter: blur(6px);
+}
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(160deg, rgba(88, 52, 150, .72), rgba(58, 30, 120, .82));
+  transition: background .4s;
+}
+body.good::after { background: linear-gradient(160deg, rgba(13, 107, 70, .88), rgba(27, 180, 110, .82)); }
+body.bad::after  { background: linear-gradient(160deg, rgba(122, 22, 37, .88), rgba(216, 57, 74, .82)); }
 button { font: inherit; cursor: pointer; border: 0; }
 input { font: inherit; }
 .hidden { display: none !important; }
