@@ -203,7 +203,7 @@ function pickTeam() {
   socket.emit('host:teams', r => {
     $('host-teams').innerHTML = r.teams.map(t => {
       const info = t.phase === 'lobby' ? `${t.players} katılımcı` : (t.phase === 'end' ? 'bitti' : 'oyunda');
-      return `<button type="button" class="t${(t.team - 1) % 6 + 1}" data-t="${t.team}">${esc(t.name)}<small>${info}${t.hosts ? ' · ekran açık' : ''}</small></button>`;
+      return `<button type="button" class="t${(t.team - 1) % 6 + 1}" data-t="${t.team}">${esc(t.name)}<small>${info}</small></button>`;
     }).join('');
     $('pick-cancel').classList.toggle('hidden', !S);
     $('teampick').classList.remove('hidden');
