@@ -18,6 +18,53 @@ const GET_READY_SECONDS = 4;
 const START_COUNTDOWN_MS = 3800; // 3-2-1 + "Başla!"
 const TEAM_COUNT = Math.max(1, Math.min(12, parseInt(process.env.TEAMS, 10) || 4));
 
+// ---------------------------------------------------------------- kalıcı kayıt
+// Firebase ayarlıysa sonuçlar Firestore'a ("quizSonuclari" koleksiyonu) yazılır; sunucu yeniden
+// başlayınca her ekibin en son oyunu oradan geri yüklenir. Firebase anahtarı şu yollardan biriyle verilir:
+//   - Render "Secret Files": firebase.json  (/etc/secrets/firebase.json)
+//   - FIREBASE_SERVICE_ACCOUNT ortam değişkeni (JSON metni)
+// Firebase yoksa aynı kayıt yerel data/sonuclar.json dosyasına yapılır (kendi bilgisayarında çalıştırırken).
+const COLLECTION = 'quizSonuclari';
+const store = (() => {
+  let cred = null;
+  try {
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) cred = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    else for (const f of [process.env.FIREBASE_KEY_FILE, '/etc/secrets/firebase.json', path.join(__dirname, 'firebase.json')])
+      if (f && fs.existsSync(f)) { cred = JSON.parse(fs.readFileSync(f, 'utf8')); break; }
+  } catch (e) { console.error('Firebase anahtarı okunamadı:', e.message); }
+
+  if (cred) {
+    try {
+      const admin = require('firebase-admin');
+      admin.initializeApp({ credential: admin.credential.cert(cred) });
+      const db = admin.firestore();
+      db.settings({ ignoreUndefinedProperties: true });
+      console.log('  Kayıt: Firebase / Firestore (' + cred.project_id + ')');
+      return {
+        kind: 'firebase',
+        save: doc => db.collection(COLLECTION).doc(doc.id).set(doc),
+        async latest() {
+          const snap = await db.collection(COLLECTION).orderBy('updatedAt', 'desc').limit(200).get();
+          return snap.docs.map(d => d.data());
+        },
+      };
+    } catch (e) { console.error('Firebase başlatılamadı:', e.message); }
+  }
+
+  const file = process.env.DATA_FILE || path.join(__dirname, 'data', 'sonuclar.json');
+  const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
+  console.log('  Kayıt: yerel dosya (' + file + ')');
+  return {
+    kind: 'file',
+    async save(doc) {
+      const all = read(); all[doc.id] = doc;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file + '.tmp', JSON.stringify(all)); fs.renameSync(file + '.tmp', file);
+    },
+    async latest() { return Object.values(read()).sort((a, b) => b.updatedAt - a.updatedAt); },
+  };
+})();
+
 // ---------------------------------------------------------------- sorular
 function parseCsvLine(line, sep) {
   const out = [];
@@ -96,14 +143,36 @@ function newId() { return Math.random().toString(36).slice(2) + Date.now().toStr
 const teamName = t => `Ekip ${t}`;
 
 function newGame(team) {
-  return { team, pin: newPin(), phase: 'lobby', qIndex: -1, questionStartedAt: 0, timer: null, players: new Map() };
+  return { team, id: null, startedAt: 0, pin: newPin(), phase: 'lobby', qIndex: -1, questionStartedAt: 0, timer: null, players: new Map() };
 }
+
+// Oyunun güncel sonuçlarını kalıcı kayda yaz (her soru sonunda ve oyun bitince)
+function persist(game) {
+  if (game.qIndex < 0 || !game.id) return;
+  const doc = {
+    id: game.id, team: game.team, title: quiz.title, total: quiz.questions.length,
+    startedAt: game.startedAt, updatedAt: Date.now(), played: game.qIndex + 1, finished: game.phase === 'end',
+    players: snapshot(game).map(p => ({ ...p, answers: quiz.questions.map((_, i) => p.answers[i] || null) })),
+  };
+  archive.set(game.team, { at: doc.updatedAt, saved: true, players: doc.players });
+  store.save(doc).catch(e => console.error('Kayıt yapılamadı:', e.message));
+}
+
+// Sunucu açılınca her ekibin en son kaydedilen oyununu geri yükle
+store.latest().then(docs => {
+  for (const d of docs) {
+    if (!games.has(d.team) || archive.has(d.team)) continue;
+    archive.set(d.team, { at: d.updatedAt, saved: true, players: d.players.map(p => ({ ...p, answers: p.answers.map(a => a || undefined) })) });
+  }
+  if (docs.length) console.log(`  ${archive.size} ekibin son sonuçları kayıttan yüklendi`);
+  io.to('overall').emit('overall', overall());
+}).catch(e => console.error('Kayıtlar okunamadı:', e.message));
 for (let t = 1; t <= TEAM_COUNT; t++) games.set(t, newGame(t));
 function gameOf(team) { return games.get(parseInt(team, 10)); }
 
 function resetGame(game) {
   clearTimeout(game.timer);
-  if (game.qIndex >= 0 && game.players.size) archive.set(game.team, { at: Date.now(), players: snapshot(game) });
+  if (game.qIndex >= 0 && game.players.size) { persist(game); }
   quiz = loadQuiz();
   const fresh = newGame(game.team);
   Object.assign(game, fresh);
@@ -133,12 +202,12 @@ function overall() {
     let players, source = 'live';
     if (game.qIndex >= 0 || !archive.has(game.team)) players = snapshot(game);
     else { players = archive.get(game.team).players; source = 'archive'; }
-    teams.push({ team: game.team, name: teamName(game.team), phase: game.phase, played: game.qIndex + 1, players: players.length, source });
+    teams.push({ team: game.team, name: teamName(game.team), phase: game.phase, played: game.qIndex + 1, players: players.length, source, savedAt: archive.get(game.team)?.at || null });
     all.push(...players);
   }
   all.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'tr'));
   return {
-    title: quiz.title, total: quiz.questions.length, teams,
+    title: quiz.title, total: quiz.questions.length, teams, storage: store.kind,
     ranking: all.map((p, i) => ({ rank: i + 1, team: p.team, teamName: teamName(p.team), name: p.name, avatar: p.avatar, score: p.score, correctCount: p.correctCount })),
   };
 }
@@ -302,12 +371,15 @@ function endQuestion(game) {
   for (const p of game.players.values()) if (!p.answers[game.qIndex]) p.streak = 0;
   game.phase = 'reveal';
   broadcast(game);
+  persist(game);
 }
 
 function next(game) {
   if (game.phase === 'lobby') {
     if (!game.players.size) return;
     game.phase = 'starting';
+    game.id = `ekip${game.team}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    game.startedAt = Date.now();
     game.countdownEndsAt = Date.now() + START_COUNTDOWN_MS;
     broadcast(game);
     game.timer = setTimeout(() => startQuestion(game, 0), START_COUNTDOWN_MS);
@@ -316,7 +388,9 @@ function next(game) {
   if (game.phase === 'question') return endQuestion(game);
   if (game.phase === 'reveal') {
     game.phase = game.qIndex >= quiz.questions.length - 1 ? 'end' : 'scoreboard';
-    return broadcast(game);
+    broadcast(game);
+    if (game.phase === 'end') persist(game);
+    return;
   }
   if (game.phase === 'scoreboard') return startQuestion(game, game.qIndex + 1);
 }
@@ -352,6 +426,7 @@ io.on('connection', socket => {
     if (game.phase === 'getready') game.qIndex -= 1; // henüz sorulmamış soruyu sayma
     game.phase = game.qIndex < 0 ? 'lobby' : 'end'; // hiç soru sorulmadıysa lobiye dön
     broadcast(game);
+    persist(game);
   });
   socket.on('host:reset', () => {
     const game = hostGame();

@@ -50,3 +50,17 @@ Doğru cevap: hızına göre 500–1000 puan. Üst üste doğrularda seri bonusu
 ## Müzik
 Projeksiyon ekranında arka plan müziği çalar: lobi, her soruda farklı bir müzik (6 parça sırayla döner, son 5 saniyede tik-tak), cevap gongu, sıralama davulu, podyum fanfarı. Tarayıcılar sesi ancak bir tıklamadan sonra açar, bu yüzden sunucu ekranında herhangi bir yere bir kez tıklayın. Klavyedeki **M** tuşu müziği açıp kapatır.
 Kendi (telifsiz) müziğinizi kullanmak isterseniz `public/music/` klasörüne `lobby.mp3`, `q0.mp3` … `q5.mp3` (sorular sırayla), `end.mp3` koyun; varsa onlar çalar.
+
+## Sonuçların kalıcı kaydı (Firebase)
+Render'ın ücretsiz planında sunucu uyuyunca/yeniden başlayınca hafızadaki oyunlar silinir. Firebase bağlanırsa
+her soru sonunda ve oyun bitince sonuçlar Firestore'daki `quizSonuclari` koleksiyonuna yazılır; sunucu açılınca
+her ekibin **en son oyunu** geri yüklenir ve `/sonuclar` sayfasında görünür.
+
+1. https://console.firebase.google.com → **Proje ekle** (Analytics gerekmez).
+2. Sol menü **Build → Firestore Database → Create database** (konum: `eur3` veya yakın bir bölge, *production mode*).
+3. ⚙ **Proje ayarları → Hizmet hesapları → Yeni özel anahtar oluştur** → bir `.json` dosyası iner.
+4. Render → servis → **Environment → Secret Files → Add Secret File**: dosya adı `firebase.json`, içerik: inen dosyanın tamamı → **Save**.
+5. Render yeniden başlar; logda `Kayıt: Firebase / Firestore (...)` görünmelidir.
+
+Bu anahtar dosyası gizlidir: GitHub'a yüklemeyin, kimseyle paylaşmayın.
+Firebase bağlı değilse kayıt yerel `data/sonuclar.json` dosyasına yapılır (kendi bilgisayarında çalıştırırken kalıcıdır).
