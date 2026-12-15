@@ -30,7 +30,19 @@
   .chip.off { opacity: .45; }
   .chip .e { width: 42px; height: 44px; display: block; } .chip .e .av { width: 100%; height: 100%; }
 
-  /* soru */
+  /* soru — ekran yüksekliğine sığacak şekilde ölçeklenir (--k: JS ile küçültme katsayısı) */
+  #h-question { height: 100vh; min-height: 0; overflow: hidden; padding: 2.2vh 2vw max(78px, 10vh); gap: 1.8vh; --k: 1; }
+  #h-question .qcard { flex: none; padding: calc(var(--k) * min(22px, 2.2vh)) 30px; font-size: calc(var(--k) * clamp(20px, min(3vw, 5vh), 44px)); line-height: 1.2; }
+  #h-question .qmid { min-height: 0; grid-template-columns: calc(var(--k) * min(160px, 18vh)) 1fr calc(var(--k) * min(160px, 18vh)); }
+  #h-question .timer { width: calc(var(--k) * min(140px, 16vh)); height: calc(var(--k) * min(140px, 16vh)); font-size: calc(var(--k) * min(60px, 7vh)); }
+  #h-question .answered { font-size: calc(var(--k) * min(22px, 2.6vh)); }
+  #h-question .answered b { font-size: calc(var(--k) * min(64px, 7.5vh)); }
+  #h-question .qimg { max-height: 100%; }
+  #h-question .answers { flex: none; gap: min(14px, 1.5vh); }
+  #h-question .ans { min-height: calc(var(--k) * min(96px, 11vh)); padding: calc(var(--k) * min(18px, 1.6vh)) 22px; font-size: calc(var(--k) * clamp(16px, min(2.2vw, 3.8vh), 32px)); line-height: 1.15; }
+  #h-question .ans .shape { width: calc(var(--k) * min(50px, 6vh)); height: calc(var(--k) * min(50px, 6vh)); }
+  #h-question .bars { min-height: 0; }
+  #h-question .bar .lbl { font-size: calc(var(--k) * min(28px, 3.4vh)); }
   .qcard { background: #fff; color: #222; border-radius: 12px; padding: 22px 30px; font-size: clamp(26px, 3vw, 44px); font-weight: 800; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
   .qmid { flex: 1; display: grid; grid-template-columns: 160px 1fr 160px; align-items: center; gap: 20px; }
   .timer { width: 140px; height: 140px; border-radius: 50%; display: grid; place-items: center; font-size: 60px; font-weight: 900; background: #5b3fd1; box-shadow: 0 0 0 8px rgba(255,255,255,.15); }
@@ -232,6 +244,17 @@ $('auth-form').onsubmit = e => { e.preventDefault(); key = $('auth-key').value; 
 socket.on('connect', auth);
 socket.on('host:error', m => alert('Sorular yüklenemedi: ' + m));
 
+// Soru ekranı taşarsa (uzun soru/şık, küçük ekran) yazıları adım adım küçült
+function fitQuestion() {
+  const sec = $('h-question');
+  if (sec.classList.contains('hidden')) return;
+  let k = 1;
+  sec.style.setProperty('--k', k);
+  const mid = sec.querySelector('.qmid');
+  const overflow = () => sec.scrollHeight > sec.clientHeight + 1 || mid.clientHeight < sec.clientHeight * 0.14;
+  while (overflow() && k > 0.55) { k = Math.round((k - 0.05) * 100) / 100; sec.style.setProperty('--k', k); }
+}
+window.addEventListener('resize', fitQuestion);
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
 function clearTimers() { timers.forEach(clearInterval); timers = []; }
 
@@ -253,6 +276,7 @@ socket.on('state', s => {
   btn.disabled = s.phase === 'getready' || s.phase === 'starting' || (s.phase === 'lobby' && !s.players.length);
   btn.style.opacity = btn.disabled ? .5 : 1;
   $('team-back').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase));
+  $('team-bar').style.visibility = ['lobby', 'end'].includes(s.phase) ? '' : 'hidden';
   $('btn-reset').classList.toggle('hidden', !['end', 'lobby'].includes(s.phase) || (s.phase === 'lobby' && !s.players.length));
   $('btn-csv').classList.toggle('hidden', s.phase !== 'end');
   $('btn-end').classList.toggle('hidden', ['lobby', 'end'].includes(s.phase));
@@ -346,7 +370,7 @@ socket.on('state', s => {
       requestAnimationFrame(() => requestAnimationFrame(() =>
         document.querySelectorAll('.bar .col').forEach(c => c.style.height = c.dataset.h + '%')));
     }
-    return show('h-question');
+    show('h-question'); fitQuestion(); return;
   }
   if (s.phase === 'scoreboard') {
     show('h-scoreboard');
