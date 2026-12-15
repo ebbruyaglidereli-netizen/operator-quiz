@@ -37,6 +37,9 @@
   .team { background: rgba(0,0,0,.28); border-radius: 12px; overflow: hidden; }
   .team .th { padding: 10px 14px; font-size: 24px; font-weight: 900; display: flex; justify-content: space-between; align-items: baseline; }
   .team .th small { font-size: 14px; font-weight: 700; opacity: .9; }
+  .team .th .tr { display: flex; align-items: center; gap: 10px; }
+  .team .th .del { background: rgba(0,0,0,.25); color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 13px; font-weight: 800; }
+  .team .th .del:hover { background: rgba(0,0,0,.45); }
   .team ol { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .team li, .all .r { display: flex; align-items: center; gap: 10px; background: #fff; color: #2b2b38; border-radius: 6px; padding: 6px 10px; font-weight: 800; }
   .team li.top { background: #ffd23f; }
@@ -117,7 +120,7 @@ function render(d) {
     const list = d.ranking.filter(p => p.team === t.team);
     const rows = list.slice(0, 3).map((p, i) =>
       `<li class="top"><span class="rk">${i + 1}</span><span class="e">${Avatars.head(p.avatar)}</span><span class="nm">${esc(p.name)}</span><span class="sc">${fmt(p.score)}</span></li>`).join('');
-    return `<div class="team"><div class="th ${col(t.team)}">${esc(t.name)}<small>${list.length} kişi</small></div>${rows ? `<ol>${rows}</ol>` : '<div class="empty">Henüz katılımcı yok</div>'}</div>`;
+    return `<div class="team"><div class="th ${col(t.team)}">${esc(t.name)}<span class="tr"><small>${list.length} kişi</small>${list.length ? `<button class="del" data-t="${t.team}" title="Bu ekibin sonuçlarını sil">🗑 Sil</button>` : ''}</span></div>${rows ? `<ol>${rows}</ol>` : '<div class="empty">Henüz katılımcı yok</div>'}</div>`;
   }).join('');
 
   $('all-count').textContent = d.ranking.length;
@@ -143,6 +146,15 @@ $('btn-reveal').onclick = () => {
   };
   try { Music.sfx('drum'); } catch {}
   setTimeout(step, 1500);
+};
+$('teams').onclick = e => {
+  const b = e.target.closest('.del'); if (!b) return;
+  const t = +b.dataset.t;
+  if (!confirm(`Ekip ${t} sonuçları kalıcı olarak silinsin mi?\n\n(Firebase'deki kayıtlar da silinir. Bu ekibin bitmiş oyunu ekranda açıksa sıfırlanır.)`)) return;
+  b.disabled = true; b.textContent = '…';
+  socket.emit('overall:clearTeam', { team: t, key: sessionStorage.getItem('host-key') || '' }, r => {
+    if (!r.ok) { alert(r.error); b.disabled = false; b.textContent = '🗑 Sil'; }
+  });
 };
 $('btn-csv').onclick = () => {
   const key = sessionStorage.getItem('host-key');

@@ -63,6 +63,13 @@ const store = (() => {
       return {
         kind: 'firebase',
         save: doc => db.collection(COLLECTION).doc(doc.id).set(doc),
+        async removeTeam(team) {
+          const snap = await db.collection(COLLECTION).where('team', '==', team).get();
+          const batch = db.batch();
+          snap.docs.forEach(d => batch.delete(d.ref));
+          await batch.commit();
+          return snap.size;
+        },
         async latest() {
           const snap = await db.collection(COLLECTION).orderBy('updatedAt', 'desc').limit(40).get();
           return snap.docs.map(d => d.data());
@@ -82,6 +89,13 @@ const store = (() => {
       fs.writeFileSync(file + '.tmp', JSON.stringify(all)); fs.renameSync(file + '.tmp', file);
     },
     async latest() { return Object.values(read()).sort((a, b) => b.updatedAt - a.updatedAt); },
+    async removeTeam(team) {
+      const all = read(); let n = 0;
+      for (const [k, d] of Object.entries(all)) if (d.team === team) { delete all[k]; n++; }
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(all));
+      return n;
+    },
   };
 })();
 
@@ -479,6 +493,28 @@ io.on('connection', socket => {
 
   // --- genel sonuç sayfası
   socket.on('overall:watch', cb => { socket.join('overall'); (cb || (() => {}))(overall()); });
+
+  // Genel sonuç sayfasından bir ekibin sonuçlarını sil (deneme oyunları için).
+  // Oynanmakta olan bir oyun silinemez; bitmiş oyun sıfırlanır ve o ekibin tüm kayıtları silinir.
+  socket.on('overall:clearTeam', async ({ team, key } = {}, cb = () => {}) => {
+    if (HOST_KEY && key !== HOST_KEY) return cb({ ok: false, error: 'Şifre gerekli' });
+    const game = gameOf(team);
+    if (!game) return cb({ ok: false, error: 'Ekip bulunamadı' });
+    if (!['lobby', 'end'].includes(game.phase)) return cb({ ok: false, error: `${teamName(game.team)} şu an oyunda. Önce oyunu bitirin.` });
+    try {
+      if (game.qIndex >= 0) {
+        const old = [...game.players.values()];
+        clearTimeout(game.timer);
+        Object.assign(game, newGame(game.team));
+        for (const p of old) if (p.socketId) io.to(p.socketId).emit('kicked');
+        broadcast(game);
+      }
+      const n = await store.removeTeam(game.team);
+      console.log(`  ${teamName(game.team)} sonuçları silindi (${n} kayıt)`);
+      await refreshArchive(true);
+      cb({ ok: true, removed: n });
+    } catch (e) { cb({ ok: false, error: e.message }); }
+  });
 
   // --- oyuncu
   socket.on('player:teams', cb => cb({ title: quiz.title, teams: [...games.values()].map(g => ({ team: g.team, name: teamName(g.team), open: g.phase === 'lobby' })) }));
